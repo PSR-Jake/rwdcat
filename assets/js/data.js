@@ -1,4 +1,4 @@
-// Loads and joins RWDCat v1.1.0 static JSON datasets into a single fast in-memory catalog.
+// Loads and joins RWDCat DR4 static JSON datasets into a single fast in-memory catalog.
 
 import { numOrNull, present, splitList, normalizeSearch } from './format.js';
 
@@ -163,11 +163,11 @@ function summarizeXray(records) {
 export function loadCatalog() {
   if (!catalogPromise) {
     catalogPromise = Promise.all([
-      fetchJson('assets/phase-d-v1/index.json'),
-      fetchJson('assets/table_coordinates_fk5_j2000.json'),
-      fetchJson('assets/phase-d-v1/radio.json'),
-      fetchJson('assets/phase-d-v1/xray.json'),
-      fetchJson('assets/phase-d-v1/polarization.json'),
+      fetchJson('data/gaia-dr4/index.json'),
+      fetchJson('data/gaia-dr4/coordinates.json'),
+      fetchJson('data/gaia-dr4/radio.json'),
+      fetchJson('data/gaia-dr4/xray.json'),
+      fetchJson('data/gaia-dr4/polarization.json'),
     ]).then(([index, coordsFile, radioRows, xrayRows, polRows]) => {
       const coordById = new Map((coordsFile.systems || []).map((c) => [c.source_id, c]));
 
@@ -190,6 +190,9 @@ export function loadCatalog() {
       }
 
       const systems = index.systems.map((s) => {
+        const gaia = Object.fromEntries(Object.entries(s)
+          .filter(([key]) => key.startsWith('gaia_dr4_'))
+          .map(([key, value]) => [key.slice('gaia_dr4_'.length), value]));
         const coord = coordById.get(s.source_id) || {};
         const rRows = radioById.get(s.source_id) || [];
         const xRows = xrayById.get(s.source_id) || [];
@@ -222,7 +225,7 @@ export function loadCatalog() {
         const searchTokens = [
           s.source_name,
           s.source_id,
-          s.gaia_dr3_id,
+          gaia.id && `Gaia DR4 ${gaia.id}`,
           ...(s.aliases || []),
           s.magnetic_subclass_or_status || '',
           ...refKeys,
@@ -241,6 +244,7 @@ export function loadCatalog() {
 
         return {
           ...s,
+          gaia,
           classes: splitList(s.classification_labels),
           raJ2000: numOrNull(coord.ra_deg) ?? numOrNull(s.ra_deg),
           decJ2000: numOrNull(coord.dec_deg) ?? numOrNull(s.dec_deg),
@@ -285,7 +289,7 @@ export function loadCatalog() {
 
 export function loadReferenceLinks() {
   if (!refLinksPromise) {
-    refLinksPromise = fetchJson('assets/reference_links.json')
+    refLinksPromise = fetchJson('data/gaia-dr4/reference_links.json')
       .then((data) => data.references || {})
       .catch(() => ({}));
   }
@@ -294,11 +298,11 @@ export function loadReferenceLinks() {
 
 export async function loadSourceDetail(sys) {
   if (detailCache.has(sys.source_id)) return detailCache.get(sys.source_id);
-  const [science, evidence, refLinks] = await Promise.all([
-    fetchJson(`assets/phase-d-v1/sources/${sys.token}.json`),
-    fetchJson(`assets/sources/${sys.token}.json`).catch(() => ({})),
+  const [detail, refLinks] = await Promise.all([
+    fetchJson(`data/gaia-dr4/sources/${sys.token}.json`),
     loadReferenceLinks(),
   ]);
+  const { evidence, ...science } = detail;
   const bundle = { science, evidence, refLinks };
   detailCache.set(sys.source_id, bundle);
   return bundle;

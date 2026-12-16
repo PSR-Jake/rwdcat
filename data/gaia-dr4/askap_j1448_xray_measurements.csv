@@ -1,0 +1,16 @@
+source_id,measurement_id,quantity,value,error_minus,error_plus,unit,instrument,epoch,observation_id,energy_band,context,reference_key,evidence_location,absorption,normalization_distance_pc
+name:askap-j144834-685644,swift-xrt-16696,Count rate,0.0015,0.0006,0.0006,count s⁻¹,Swift XRT,2024-07-09 to 2024-07-11,Swift target 16696,0.2–10 keV,3σ detection; 12 counts in 8 ks,Anumarlapudi+25,§2.2.1 and Appendix A.2,,
+name:askap-j144834-685644,M07258,Count rate,0.011,.001,.001,count s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,0.2–12 keV,98 ± 13 counts; 9.7 ks net pn exposure,Anumarlapudi+25,§2.2.2 and Appendix A.3,,
+name:askap-j144834-685644,M07259,Model flux,1.6e-14,5e-15,2e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*bb; free NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07260,Model flux,1.6e-14,5e-15,7e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*bb; free NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,M07261,Model flux,1.3e-14,2e-15,3e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*bb; fixed NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07262,Model flux,1.8e-14,5e-15,5e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*bb; fixed NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,M07263,Model flux,1.8e-14,1.8e-14,1.6e-14,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*diskbb; free NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07264,Model flux,2.2e-14,7e-15,9e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*diskbb; free NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,M07265,Model flux,1.6e-14,1.6e-14,1.5e-14,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*diskbb; fixed NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07266,Model flux,2.3e-14,6e-15,8e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*diskbb; fixed NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,M07267,Model flux,2.6e-14,6e-15,7e-15,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*powerlaw; free NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07268,Model flux,4.6e-14,1.9e-14,2.4e-13,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*powerlaw; free NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,M07269,Model flux,2.6e-14,5e-15,1e-14,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*powerlaw; fixed NH,Anumarlapudi+25,Table 4,absorbed,
+name:askap-j144834-685644,M07270,Model flux,3.6e-14,1.1e-14,1e-14,erg cm⁻² s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,phabs*powerlaw; fixed NH,Anumarlapudi+25,Table 4,unabsorbed,
+name:askap-j144834-685644,mo26-xray-1kpc,Luminosity at 1 kpc,3e30,,,erg s⁻¹,XMM-Newton EPIC-pn,2024-07-31,0953011101,Unspecified,"Approximate isotropic-equivalent luminosity from the same unabsorbed XMM-Newton fluxes, scaled as (d / 1 kpc)²",Mo+26_ASKAPJ1448,§4.1,,1000

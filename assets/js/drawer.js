@@ -122,10 +122,10 @@ function buildExternalLinks(sys) {
     });
   }
 
-  if (present(sys.gaia_dr3_id)) {
+  if (present(sys.gaia.id)) {
     links.push({
-      label: 'Gaia DR3 (VizieR) ↗',
-      href: `https://vizier.cds.unistra.fr/viz-bin/VizieR-5?-source=I%2F355%2Fgaiadr3&Source=${encodeURIComponent(sys.gaia_dr3_id)}`,
+      label: 'Gaia DR4 (ESA CSV) ↗',
+      href: `https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=${encodeURIComponent('SELECT * FROM gaiadr4.gaia_source WHERE source_id=' + sys.gaia.id)}`,
     });
   }
 
@@ -189,7 +189,22 @@ function buildPhysicalParams(sys, summary = {}) {
   if (present(summary.preferred_companion_spectral_type)) add('Companion spectral type', esc(summary.preferred_companion_spectral_type));
   if (present(summary.preferred_companion_mass_msun)) add('Companion mass', `${formatCompactNumber(summary.preferred_companion_mass_msun)} M☉`);
   if (present(summary.preferred_companion_teff_k)) add('Companion T_eff', `${formatCompactNumber(summary.preferred_companion_teff_k)} K`);
-  if (present(sys.gaia_dr3_id)) add('Gaia DR3 ID', esc(sys.gaia_dr3_id));
+  const g = sys.gaia;
+  if (g.id) {
+    add('Gaia DR4 ID', esc(g.id), g.match === 'reviewed' ? 'Reviewed identification' : 'Probable match');
+    add(`DR4 ICRS J${g.ref_epoch} (deg)`, `${Number(g.ra).toFixed(9)}, ${Number(g.dec).toFixed(9)}`);
+    if (g.parallax) {
+      const measurement = k => `${Number(g[k]).toFixed(3)} ± ${Number(g[k + '_error']).toFixed(3)}`;
+      add('DR4 parallax (mas)', measurement('parallax'), g.nss_solution ? `NSS ${g.nss_solution} · uncorrected` : 'Uncorrected');
+      add('DR4 μα* / μδ (mas/yr)', `${measurement('pmra')} / ${measurement('pmdec')}`);
+    }
+    if (g.nss_solution && !g.ruwe) add('DR4 NSS solution', esc(g.nss_solution));
+    if (g.ruwe) add('DR4 RUWE', Number(g.ruwe).toFixed(3));
+    add('DR4 G / BP / RP (mag)', ['phot_g_mean_mag', 'phot_bp_mean_mag', 'phot_rp_mean_mag']
+      .map(k => g[k] ? Number(g[k]).toFixed(3) : '—').join(' / '));
+  }
+  if (g.caution) add('Gaia DR4 note', esc(g.caution));
+  if (sys.distance_qualification && sys.distance_qualification !== g.caution) add('Distance note', esc(sys.distance_qualification));
 
   return items.length ? `<div class="param-grid">${items.join('')}</div>` : '<p class="muted-sm">No adopted physical parameters listed.</p>';
 }
@@ -375,14 +390,14 @@ export function formatCoordsBar(sys) {
     : '';
   const posEpoch = sys.coordMeta?.position_epoch || '';
   let tableEpochNote = '';
-  if (posEpoch.includes('J2016.0')) tableEpochNote = ' · ep. J2016.0';
+  if (posEpoch.includes('J2017.5')) tableEpochNote = ' · ep. J2017.5';
   else if (posEpoch.toLowerCase().includes('no astrometric reference epoch')) tableEpochNote = ' · ep. unspecified';
 
   let nativeHtml = '';
   if (sys.raIcrs !== null && sys.decIcrs !== null) {
     let nativeLabel = 'Native';
     if (sys.coordinate_frame === 'ICRS') {
-      nativeLabel = present(sys.coordinate_epoch) ? `ICRS ${sys.coordinate_epoch}` : 'ICRS';
+      nativeLabel = present(sys.coordinate_epoch) ? `Gaia DR4 ICRS ${sys.coordinate_epoch}` : 'ICRS';
     } else if (sys.coordinate_frame === 'published_radio_frame_unspecified') {
       nativeLabel = 'Published radio (epoch unspecified)';
     } else if (present(sys.coordinate_frame)) {

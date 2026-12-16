@@ -102,26 +102,30 @@ def legend(fig,*,host_only=False):
     handles.append(Line2D([],[],marker='o',markerfacecolor='none',color='#333',linestyle='',label=open_label))
     fig.legend(handles=handles,loc='lower center',ncol=3,frameon=False,fontsize=10)
 
-def plots(sky,cmd,*,host_only=False):
+def plots(sky,cmd,*,host_only=False,dr4=False):
+    label_text = 'RWDCat · Gaia DR4' if dr4 else 'RAWDOG ' + DATA.name.removeprefix('v')
+    epoch = 'J2017.5' if dr4 else 'J2016.0'
     plt.rcParams.update({'font.size':11,'svg.fonttype':'none','font.family':'DejaVu Sans','axes.spines.top':False,'axes.spines.right':False})
     fig=plt.figure(figsize=(14,11));fig.subplots_adjust(top=.89,bottom=.13,hspace=.46,left=.08,right=.96)
     version=DATA.name.removeprefix('v');fallback=sum(r['fallback_status']=='literature radio position' for r in sky)
-    for n,(lon,lat,title,label) in enumerate([('ra_deg','dec_deg',f'Equatorial · Gaia ICRS J2016.0 + {fallback} literature radio position(s)','Right ascension (hours; increases leftward)'),('galactic_l_deg','galactic_b_deg','Galactic · transformed from the same selected position','Galactic longitude (degrees; increases leftward)')],1):
+    for n,(lon,lat,title,label) in enumerate([('ra_deg','dec_deg',f'Equatorial · Gaia ICRS {epoch} + {fallback} literature radio position(s)','Right ascension (hours; increases leftward)'),('galactic_l_deg','galactic_b_deg','Galactic · transformed from the same selected position','Galactic longitude (degrees; increases leftward)')],1):
         ax=fig.add_subplot(2,1,n,projection='mollweide');ax.grid(alpha=.35,linewidth=.6);ticks=np.arange(-150,180,30);ax.set_xticks(np.radians(ticks));ax.set_xticklabels([str(int((-t)%360/15))+'h' if n==1 else str(int((-t)%360))+'°' for t in ticks]);ax.set_xlabel(label);ax.set_ylabel('Declination' if n==1 else 'Galactic latitude');ax.set_title(title,fontsize=12,pad=16)
         for r in sky:point(ax,r,wrap(r[lon]),math.radians(r[lat]),host_only=host_only)
-    fig.suptitle(f'RAWDOG {version} · {len(sky)} systems',fontsize=16);legend(fig,host_only=host_only);exports(fig,'rawdog_sky',sky)
+    fig.suptitle(f'{label_text} · {len(sky)} systems',fontsize=16);legend(fig,host_only=host_only);exports(fig,'sky' if dr4 else 'rawdog_sky',sky)
+    if dr4:
+        return cmd_plot(cmd,version,False,'observed CMD',host_only=True,dr4=True)
     if version in {'1.0.3','1.0.4'}:
         cmd_plot(cmd, version, annotate_gleam=False, basis='observed Gaia CMD',host_only=host_only)
     else:
         cmd_plot(cmd, version, host_only=host_only)
 
-def cmd_plot(cmd,version,annotate_gleam=True,basis='geometric-distance CMD',*,host_only=False):
+def cmd_plot(cmd,version,annotate_gleam=True,basis='geometric-distance CMD',*,host_only=False,dr4=False):
     plt.rcParams.update({'font.size':11,'svg.fonttype':'none','font.family':'DejaVu Sans','axes.spines.top':False,'axes.spines.right':False})
     fig,ax=plt.subplots(figsize=(9,9));fig.subplots_adjust(bottom=.18,top=.91,left=.12,right=.96)
     density=read('cmd_background_density.csv');h=np.zeros((220,230))
     for r in density:
         i=round((float(r['bp_rp_left'])+1)/.025);j=round((float(r['M_G_lower'])+5)/.1);h[i,j]=float(r['count'])
-    ax.pcolormesh(np.linspace(-1,4.5,221),np.linspace(-5,18,231),np.ma.masked_where(h.T==0,np.log10(h.T+1)),cmap='Greys',vmin=0,vmax=4.5,alpha=.65,rasterized=True)
+    ax.pcolormesh(np.linspace(-1,4.5,221),np.linspace(-5,18,231),np.ma.masked_where(h.T==0,np.log10(h.T+1)),cmap='Greys',vmin=0,vmax=1.6 if dr4 else 4.5,alpha=.65,rasterized=True)
     used=[r for r in cmd if r['included']=='true']
     for r in used:
         x,y=r['BP_RP_observed_mag'],r['M_G_observed_mag'];color=STYLES[r['display_group']][0]
@@ -129,7 +133,7 @@ def cmd_plot(cmd,version,annotate_gleam=True,basis='geometric-distance CMD',*,ho
         if r['BP_RP_error_approx_mag'] is not None:ax.hlines(y,x-r['BP_RP_error_approx_mag'],x+r['BP_RP_error_approx_mag'],color=color,lw=.7,alpha=.6,zorder=4).set_gid('color-'+r['token'])
         point(ax,r,x,y,host_only=host_only)
         if annotate_gleam and r['source_name']=='GLEAM-X J0704-37':ax.annotate('GLEAM-X\nprior sensitive',(x,y),xytext=(9,-16),textcoords='offset points',fontsize=8,color=color).set_gid('bound-'+r['token']+'-label')
-    ax.set_xlim(-1,4.5);ax.set_ylim(18,-5);ax.set_xlabel('Observed Gaia BP − RP (mag)');ax.set_ylabel('Absolute Gaia G magnitude (mag)');ax.grid(alpha=.15);ax.set_title('Unresolved system light · NOT extinction corrected',fontsize=12);fig.suptitle(f'RAWDOG {version} · {basis} · {len(used)} / {len(cmd)} systems',fontsize=16);legend(fig,host_only=host_only);exports(fig,'rawdog_cmd',used)
+    ax.set_xlim(-1,4.5);ax.set_ylim(18,-5);ax.set_xlabel('Observed Gaia BP − RP (mag)');ax.set_ylabel('Absolute Gaia G magnitude (mag)');ax.grid(alpha=.15);ax.set_title('Unresolved system light · NOT extinction corrected',fontsize=12);fig.suptitle(('RWDCat · Gaia DR4' if dr4 else f'RAWDOG {version}')+f' · {basis} · {len(used)} / {len(cmd)} systems',fontsize=16);legend(fig,host_only=host_only);exports(fig,'cmd' if dr4 else 'rawdog_cmd',used)
 
 def website_data(summary,measurements,sky,cmd):
     out=ROOT/'assets/sources';out.mkdir(parents=True,exist_ok=True)

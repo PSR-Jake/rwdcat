@@ -18,7 +18,9 @@ const OPTIONAL_COLUMNS = [
   { key: 'galactic', label: 'Galactic l, b (deg)' },
   { key: 'pbeat', label: 'Beat period (s)' },
   { key: 'bfield', label: 'Magnetic field' },
-  { key: 'gaia', label: 'Gaia DR3 ID' },
+  { key: 'dr4', label: 'Gaia DR4 ID' },
+  { key: 'parallax', label: 'DR4 parallax (mas)' },
+  { key: 'gmag', label: 'DR4 G (mag)' },
   { key: 'lnu', label: 'Radio Lν (erg s⁻¹ Hz⁻¹)' },
   { key: 'lx', label: 'X-ray L_X (erg s⁻¹)' },
 ];
@@ -119,7 +121,9 @@ function getColumns() {
   if (state.optionalCols.has('galactic')) cols.push({ key: 'galactic', label: 'Gl / Gb (deg)', sortable: true, numeric: true });
   if (state.optionalCols.has('pbeat')) cols.push({ key: 'pbeat', label: 'P_beat (s)', sortable: true, numeric: true });
   if (state.optionalCols.has('bfield')) cols.push({ key: 'bfield', label: 'B-field', sortable: false });
-  if (state.optionalCols.has('gaia')) cols.push({ key: 'gaia', label: 'Gaia DR3 ID', sortable: true });
+  for (const col of OPTIONAL_COLUMNS.filter(c => ['dr4', 'parallax', 'gmag'].includes(c.key))) {
+    if (state.optionalCols.has(col.key)) cols.push({ ...col, sortable: true, numeric: col.key !== 'dr4' });
+  }
   if (state.optionalCols.has('lnu')) cols.push({ key: 'lnu', label: 'Radio Lν', sortable: true, numeric: true });
   if (state.optionalCols.has('lx')) cols.push({ key: 'lx', label: 'X-ray L_X', sortable: true, numeric: true });
   return cols;
@@ -137,7 +141,9 @@ function sortValue(item, key) {
     case 'radio': return s.radioSummary.recordCount || s.obsCount;
     case 'galactic': return s.gl;
     case 'pbeat': return s.pbeatS;
-    case 'gaia': return s.gaia_dr3_id || null;
+    case 'dr4': return s.gaia.id || null;
+    case 'parallax': return numOrNull(s.gaia.parallax);
+    case 'gmag': return numOrNull(s.gaia.phot_g_mean_mag);
     case 'lnu': return s.radioSummary.repLnu;
     case 'lx': return s.xraySummary.repLx;
     default: return s.source_name;
@@ -257,12 +263,14 @@ function renderCell(item, colKey) {
     case 'coords': {
       const disp = formatCoordPair(s.raJ2000, s.decJ2000, 1, 0);
       const copyVal = formatCoordPairAscii(s.raJ2000, s.decJ2000, 2, 1);
-      const tip = s.raIcrs !== null ? `ICRS: ${s.raIcrs.toFixed(5)}°, ${s.decIcrs.toFixed(5)}°` : '';
-      return `<td title="${esc(tip)}"><span class="coord-cell">${esc(disp)}<button type="button" class="copy-mini" data-copy-coord="${esc(copyVal)}" title="Copy J2000 coordinates" aria-label="Copy coordinates for ${esc(s.source_name)}">${COPY_SVG}</button></span></td>`;
+      const tip = s.raIcrs !== null ? `${s.gaia.id ? 'Gaia DR4 ICRS J2017.5' : 'Published radio'}: ${s.raIcrs.toFixed(5)}°, ${s.decIcrs.toFixed(5)}°` : '';
+      const epoch = s.coordMeta?.position_epoch === 'J2017.5' ? '<span class="sub-val">ep. J2017.5</span>' : '';
+      return `<td title="${esc(tip)}"><span class="coord-cell">${esc(disp)}${epoch}<button type="button" class="copy-mini" data-copy-coord="${esc(copyVal)}" title="Copy J2000 coordinates" aria-label="Copy coordinates for ${esc(s.source_name)}">${COPY_SVG}</button></span></td>`;
     }
     case 'distance': {
-      const tip = s.distance_lower_pc && s.distance_upper_pc
+      const bounds = s.distance_lower_pc && s.distance_upper_pc
         ? `${formatCompactNumber(s.distance_lower_pc)}–${formatCompactNumber(s.distance_upper_pc)} pc` : '';
+      const tip = [s.distance_method, bounds, s.distance_qualification].filter(Boolean).join(' · ');
       return `<td class="num" title="${esc(tip)}">${s.distancePc !== null ? formatCompactNumber(s.distancePc) : '—'}</td>`;
     }
     case 'porb':
@@ -279,8 +287,12 @@ function renderCell(item, colKey) {
       return `<td class="num">${s.pbeatS !== null ? formatCompactNumber(s.pbeatS) : '—'}</td>`;
     case 'bfield':
       return `<td>${esc(formatMagneticField(s))}</td>`;
-    case 'gaia':
-      return `<td class="mono">${s.gaia_dr3_id ? `<a href="https://vizier.cds.unistra.fr/viz-bin/VizieR-5?-source=I%2F355%2Fgaiadr3&Source=${encodeURIComponent(s.gaia_dr3_id)}" target="_blank" rel="noopener" data-stop-row>${esc(s.gaia_dr3_id)}</a>` : '—'}</td>`;
+    case 'dr4':
+      return `<td class="mono">${esc(s.gaia.id || '—')}${s.gaia.match === 'reviewed' ? ' <abbr title="Reviewed match. See the DR4 identification notes.">†</abbr>' : ''}</td>`;
+    case 'parallax':
+      return `<td class="num">${s.gaia.parallax ? formatNumber(s.gaia.parallax, 3) + ' ± ' + formatNumber(s.gaia.parallax_error, 3) : '—'}</td>`;
+    case 'gmag':
+      return `<td class="num">${s.gaia.phot_g_mean_mag ? formatNumber(s.gaia.phot_g_mean_mag, 3) : '—'}</td>`;
     case 'lnu':
       return `<td class="num">${s.radioSummary.repLnu !== null ? `${s.radioSummary.repLnuIsUL ? '&lt; ' : ''}${formatSci(s.radioSummary.repLnu)}` : '—'}</td>`;
     case 'lx':
@@ -397,7 +409,7 @@ async function exportFilteredCSV() {
   const btn = document.getElementById('export-csv-btn');
   btn.disabled = true;
   try {
-    const res = await fetch('data/phase-c-v1/generated/rawdog_systems_core.csv');
+    const res = await fetch('data/gaia-dr4/systems.csv');
     if (!res.ok) throw new Error('CSV unavailable');
     const text = await res.text();
     const keys = filteredRows.map((r) => r.sys.source_id);
@@ -405,7 +417,7 @@ async function exportFilteredCSV() {
     const url = URL.createObjectURL(new Blob([out], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `RWDCat-v1.1.0-systems-${keys.length}.csv`;
+    a.download = `RWDCat-DR4-systems-${keys.length}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast(`Exported ${keys.length} systems to CSV`);

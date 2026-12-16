@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://psr-jake.github.io/rwdcat/"><strong>Browse the catalog →</strong></a> ·
-  <a href="https://github.com/PSR-Jake/rwdcat/releases/tag/v1.1.0">Download v1.1.0</a> ·
+  <a href="data/gaia-dr4/systems.csv">Download DR4 catalog</a> ·
   <a href="PROJECT_GUIDE.md">Project guide</a>
 </p>
 
@@ -22,9 +22,11 @@
 | :---: | :---: | :---: | :---: |
 | **59** | **100** | **7,219** | **672** |
 
-**Catalog v1.1.0** · historical evidence snapshot v1.0.4
+**Catalog v2.0.0-rc.1 · Gaia DR4**
 
-Search by name, alias, Gaia DR3 ID, or sky coordinates (cone search), inspect radio/X-ray/polarization measurements, explore the interactive sky map, Gaia CMD, and scatter plots, and download machine-readable CSV tables.
+[Systems with Gaia DR4](data/gaia-dr4/systems.csv) · [Match criteria, units and caveats](docs/GAIA_DR4.md)
+
+Search by name, alias, Gaia DR4 ID, or sky coordinates (cone search), inspect radio/X-ray/polarization measurements, explore the interactive sky map, Gaia CMD, and scatter plots, and download machine-readable CSV tables.
 
 The sample is literature-selected and observing coverage varies, so the catalog detection fraction cannot estimate the intrinsic detection fraction. Host confidence and classification qualifications are documented per source.
 
@@ -32,9 +34,9 @@ The sample is literature-selected and observing coverage varies, so the catalog 
 
 | Resource | Links |
 | --- | --- |
-| Core tables | [Master systems CSV](data/phase-c-v1/generated/rawdog_systems_core.csv) · [Radio luminosities CSV](data/phase-c-v1/generated/radio_luminosities.csv) · [Polarization CSV](data/phase-b-v1/generated/polarization_measurements.csv) · [X-ray luminosities CSV](data/phase-c-v1/generated/xray_luminosities.csv) |
-| Releases & methods | [v1.1.0 release](https://github.com/PSR-Jake/rwdcat/releases/tag/v1.1.0) · [User guide](docs/USER_GUIDE.md) · [Data dictionary](docs/DATA_DICTIONARY.md) · [Plotting methods](docs/PLOTTING_METHODS.md) · [Coordinates](docs/TABLE_COORDINATES_FK5_J2000.md) |
-| Development | [Project guide](PROJECT_GUIDE.md) · [Reproduce & validate](docs/REPRODUCING.md) · [Version history](docs/RELEASE_NOTES.md) |
+| Core tables | [Master systems CSV](data/gaia-dr4/systems.csv) · [Radio luminosities CSV](data/gaia-dr4/radio_luminosities.csv) · [Polarization CSV](data/gaia-dr4/polarization_measurements.csv) · [X-ray luminosities CSV](data/gaia-dr4/xray_luminosities.csv) |
+| Methods | [Gaia DR4 selections and inference](docs/GAIA_DR4.md) · [User guide](docs/USER_GUIDE.md) · [Distances](data/gaia-dr4/adopted_distances.csv) · [CMD](figures/gaia-dr4/cmd.pdf) |
+| Development | [Project guide](PROJECT_GUIDE.md) · [Reproduce & validate](docs/GAIA_DR4.md#reproduction) · [Version history](docs/RELEASE_NOTES.md) |
 
 > *Note:* Frozen `v1.0.x`–`v1.1.0` data files and figure archives retain their original filenames (`rawdog_*`) for reproducibility and checksum stability.
 
@@ -53,11 +55,11 @@ Found a newly published radio-emitting white dwarf, an updated measurement, or a
 
 ## Citation
 
-Zhao, J. (2026). *RWDCat: Radio White Dwarf Catalog* (v1.1.0). [https://github.com/PSR-Jake/rwdcat](https://github.com/PSR-Jake/rwdcat)
+Zhao, J. (2026). *RWDCat: Radio White Dwarf Catalog* (v2.0.0-rc.1). [https://github.com/PSR-Jake/rwdcat](https://github.com/PSR-Jake/rwdcat)
 
 RWDCat is a literature-based compilation. Please cite RWDCat and the original scientific publications for the measurements, adopted properties, and derived-quantity inputs you use. The catalog citation does not replace those original citations. Citation is scholarly practice and voluntary for original material under CC0.
 
-Use the article links in each Source Sheet, or join the reference keys in the CSVs to the [reference manifest](data/v1.0.4/rawdog_references.csv). [Scientific citation guide](docs/USER_GUIDE.md#citation-and-versions) · [CITATION.cff](CITATION.cff)
+Use the article links in each Source Sheet, or join the reference keys in the CSVs to the [reference manifest](data/gaia-dr4/references.csv). [Scientific citation guide](docs/USER_GUIDE.md#reuse-and-cite) · [CITATION.cff](CITATION.cff)
 
 ## Licensing
 

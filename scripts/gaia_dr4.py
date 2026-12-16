@@ -1,0 +1,320 @@
+"""Build current RWDCat from a reviewed DR4 target list and non-Gaia observations."""
+import argparse
+import csv
+import io
+import json
+import math
+import os
+import re
+import subprocess
+from urllib.parse import urlencode
+
+import numpy as np
+from astropy import units as u
+from astropy.coordinates import SkyCoord, FK5
+
+from phase_b.common import ROOT, BASELINE, PHASE, read_csv, read_json, index
+from phase_c import radio, xray
+from phase_c.build import PHASE_C
+from build_phase_d import direct_route
+import build as plots
+
+OUT = ROOT / 'data/gaia-dr4'
+TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
+BACKGROUND = "SELECT TOP 20000 random_index,bp_rp,phot_g_mean_mag,parallax,tentative_parallax_bias FROM gaiadr4.gaia_source WHERE random_index < 1000000 AND parallax_over_error >= 10 AND ruwe > 0 AND ruwe < 1.4 AND bp_rp IS NOT NULL AND tentative_parallax_bias IS NOT NULL AND unreliable_astrometry='false' AND unreliable_g_photometry='false'"
+SED = {'GLEAM-X J0704-37', 'ASKAP J174508.9-505149'}
+B = PHASE / 'generated'
+C = PHASE_C / 'generated'
+WEB = ROOT / 'assets/phase-d-v1'
+
+
+def write(name, rows):
+    keys = dict.fromkeys(k for row in rows for k in row)
+    with (OUT / name).open('w', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=keys, lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def dump(name, data):
+    (OUT / name).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
+
+
+def query(sql):
+    url = TAP + '?' + urlencode(dict(REQUEST='doQuery', LANG='ADQL', FORMAT='csv', MAXREC=1000000, QUERY=sql))
+    raw = subprocess.check_output(['curl', '-fsS', '--retry', '2', '--max-time', '600', url], text=True)
+    return list(csv.DictReader(io.StringIO(raw)))
+
+
+def background(rows):
+    assert len(rows) == len({r["random_index"] for r in rows}) == 20000
+    values = [(float(r['bp_rp']), float(r['phot_g_mean_mag']) + 5 * math.log10(
+        float(r['parallax']) - float(r['tentative_parallax_bias'])) - 10) for r in rows]
+    h, x, y = np.histogram2d(*zip(*values), bins=[np.linspace(-1, 4.5, 221), np.linspace(-5, 18, 231)])
+    write('cmd_background_density.csv', [
+        dict(bp_rp_left=x[i], bp_rp_right=x[i+1], M_G_lower=y[j], M_G_upper=y[j+1], count=int(h[i, j]))
+        for i, j in zip(*np.where(h > 0))])
+    dump('background.json', dict(query=BACKGROUND, selected=len(rows), plotted=int(h.sum())))
+
+
+def refresh(targets):
+    ids = [s['gaia_dr4_id'] for s in targets if s['gaia_dr4_id']]
+    fields = ','.join(read_csv(OUT / 'gaia_source.csv')[0])
+    rows = query(f"SELECT {fields} FROM gaiadr4.gaia_source WHERE source_id IN ({','.join(ids)})")
+    assert sorted(g['source_id'] for g in rows) == sorted(ids)
+    nss = query("SELECT source_id,solution_type,ra,dec,parallax,parallax_error,pmra,pmra_error,pmdec,pmdec_error,ruwe FROM gaiadr4.nss_acceleration_astro WHERE source_id=3996419759863758592")
+    assert len(nss) == 1
+    write('gaia_source.csv', sorted(rows, key=lambda r: r['source_id']))
+    write('nss_acceleration_astro.csv', nss)
+
+
+def counterpart(target, sources, nss):
+    gid = target['gaia_dr4_id']
+    row = dict(id=gid, match=target['match'], caution=target['caution'], nss_solution='')
+    g = sources[gid].copy() if gid else dict.fromkeys(next(iter(sources.values())), '')
+    del g['source_id']
+    if gid:
+        assert g['ref_epoch'] == '2017.5'
+        if g['astrometry_origin'] == 'nss_acceleration_astro':
+            assert nss['source_id'] == gid
+            for k in ('parallax', 'parallax_error', 'pmra', 'pmdec', 'pmra_error', 'pmdec_error', 'ruwe'):
+                assert not g[k]
+                g[k] = nss[k]
+            row['nss_solution'] = nss['solution_type']
+        if g['astrometry_origin'] == 'nss_vim_fl':
+            row['nss_solution'] = 'VIM'
+        if g['ruwe'] and float(g['ruwe']) > 1.4:
+            row['caution'] += ' RUWE > 1.4. Possible photocentre motion or unmodelled astrometric noise.'
+        if row['nss_solution']:
+            row['caution'] += ' Non-single-star solution. Linear epoch propagation is approximate.'
+    row['caution'] = row['caution'].strip()
+    return {**row, **g}
+
+
+def posterior(p, sigma, length, size=240001):
+    # Log-distance integration includes the dr/d(log r) Jacobian.
+    log_r = np.linspace(0, np.log(100000.), size)
+    r = np.exp(log_r)
+    log_pdf = 3 * log_r - r / length - 0.5 * ((p - 1000 / r) / sigma)**2
+    pdf = np.exp(log_pdf - log_pdf.max())
+    cdf = np.cumsum((pdf[1:] + pdf[:-1]) / 2)
+    return np.exp(np.interp([.16, .50, .84], cdf / cdf[-1], log_r[1:])).tolist()
+
+
+def distance(s, g, sed):
+    name = s['source_name']
+    d = dict(source_id=s['source_id'], source_name=name, distance_pc=None,
+             distance_lower_pc=None, distance_upper_pc=None, distance_status='withheld',
+             distance_measurement_id='', distance_method='', distance_kind='',
+             distance_uncertainty_representation='', distance_uncertainty_convention='',
+             distance_reference_keys='', qualification=g['caution'])
+    if not g['parallax']:
+        return d
+    assert g['unreliable_astrometry'] != 'true'
+    p = float(g['parallax']) - float(g['tentative_parallax_bias'])
+    sigma = float(g['parallax_error'])
+    lo, med, hi = posterior(p, sigma, 1350)
+    short = posterior(p, sigma, 300)[1]
+    d.update(corrected_parallax_mas=p, parallax_snr=p/sigma, dr4_p16_pc=lo, dr4_p50_pc=med,
+             dr4_p84_pc=hi, sensitivity_L300_median_pc=short)
+    if name in SED:
+        for k in ('distance_pc', 'distance_lower_pc', 'distance_upper_pc'):
+            d[k] = float(sed[name][k])
+        for k in ('distance_measurement_id', 'distance_method', 'distance_uncertainty_representation',
+                  'distance_uncertainty_convention', 'distance_reference_keys'):
+            d[k] = sed[name][k]
+        d.update(distance_status='preferred', distance_kind='model_dependent')
+        d['qualification'] += ' Published SED distance adopted. Weak parallax or nearby contaminant.'
+    elif abs(short / med - 1) > .25:
+        d['qualification'] += ' Prior-sensitive parallax. No preferred distance.'
+    else:
+        d.update(distance_pc=med, distance_lower_pc=lo, distance_upper_pc=hi,
+                 distance_measurement_id='D:' + s['source_id'], distance_status='preferred',
+                 distance_kind='geometric_posterior', distance_method='Gaia DR4 geometric posterior, EDSD L=1350 pc',
+                 distance_uncertainty_representation='posterior_quantiles',
+                 distance_uncertainty_convention='Median and p16/p84, formal parallax errors only',
+                 distance_reference_keys='Gaia DR4')
+    d['qualification'] = d['qualification'].strip()
+    return d
+
+
+def positions(s, g):
+    if g['id']:
+        s.update(ra_deg=g['ra'], dec_deg=g['dec'], coordinate_epoch='J'+g['ref_epoch'], coordinate_frame='ICRS')
+    native = SkyCoord(float(s['ra_deg'])*u.deg, float(s['dec_deg'])*u.deg)
+    gal = native.galactic
+    base = {k: s[k] for k in ('source_id','source_name','gaia_dr4_id','classification_labels','white_dwarf_host_confidence')}
+    base.update(token=plots.token(s['source_id']), display_group=plots.classification(
+        dict(s, proposed_or_disputed_interpretation=''))[0])
+    sky = dict(base, ra_deg=native.ra.deg, dec_deg=native.dec.deg, galactic_l_deg=gal.l.deg,
+               galactic_b_deg=gal.b.deg, coordinate_frame=s['coordinate_frame'], coordinate_epoch=s['coordinate_epoch'],
+               fallback_status='Gaia DR4' if g['id'] else 'literature radio position', coordinate_qualification=g['caution'])
+    if g['id']:
+        # Unit-sphere tangent displacement, no radial motion or NSS extrapolation.
+        offset = native.spherical_offsets_by(-17.5 * float(g['pmra'] or 0)*u.mas,
+                                             -17.5 * float(g['pmdec'] or 0)*u.mas)
+        coord = offset.transform_to(FK5(equinox='J2000'))
+        epoch = 'J2000.0' if g['pmra'] else 'J2017.5'
+    else:
+        coord, epoch = native, 'no astrometric reference epoch'
+    table_gal = coord.galactic
+    table = dict(base, ra_deg=coord.ra.deg, dec_deg=coord.dec.deg, galactic_l_deg=table_gal.l.deg,
+                 galactic_b_deg=table_gal.b.deg, position_epoch=epoch, assumed_alignment=not g['id'],
+                 coordinate_frame='FK5' if g['id'] else s['coordinate_frame'], qualification=g['caution'])
+    return base, sky, table
+
+
+def cmd_row(base, d, g):
+    reason = d['qualification'] if not d['distance_pc'] else ''
+    if base['source_name'] == 'ASKAP J174508.9-505149':
+        reason = g['caution']
+    row = dict(base, included='false' if reason else 'true', exclusion_reason=reason,
+               qualifications=d['qualification'], distance_method=d['distance_method'],
+               distance_pc=d['distance_pc'], distance_lower_pc=d['distance_lower_pc'],
+               distance_upper_pc=d['distance_upper_pc'])
+    if g['id']:
+        for band in ('g','bp','rp'):
+            row[band.upper()+'_observed_mag'] = float(g[f'phot_{band}_mean_mag'])
+            snr = float(g[f'phot_{band}_mean_flux_over_error'])
+            row[band.upper()+'_error_mag'] = 2.5 / (math.log(10) * snr)
+        row['BP_RP_observed_mag'] = row['BP_observed_mag'] - row['RP_observed_mag']
+        row['BP_RP_error_approx_mag'] = math.hypot(row['BP_error_mag'], row['RP_error_mag'])
+    if not reason:
+        mag = row['G_observed_mag']
+        row.update(M_G_observed_mag=plots.absolute(mag,d['distance_pc']),
+                   M_G_lower_from_distance_upper=plots.absolute(mag,d['distance_upper_pc']),
+                   M_G_upper_from_distance_lower=plots.absolute(mag,d['distance_lower_pc']))
+    return row
+
+
+def luminosities(distances):
+    # Use the reviewed flux shapes, grouping and censoring from the observation catalog.
+    radios = []
+    for row in read_csv(C / 'radio_luminosities.csv'):
+        base = {k:v for k,v in row.items() if not k.startswith(('lnu_', 'nu_lnu_'))}
+        for key in ('frequency_ghz', 'flux_error_minus_ujy', 'flux_error_plus_ujy',
+                    *(f'flux_{shape}_ujy' for shape in radio.SHAPES)):
+            base[key] = radio.field(base[key])
+        d = distances[row['source_id']]
+        if d['qualification']:
+            base['quality_flags'] = '; '.join(filter(None, [base['quality_flags'], 'see_distance_qualification']))
+        radios.append(radio.luminosity(base, d, 'preferred'))
+
+    ledger = index(read_csv(BASELINE / 'rawdog_measurements.csv'), 'measurement_id')
+    policy = read_json(PHASE_C / 'xray_policy.json')
+    xrays = xray.products(read_csv(B / 'xray_measurements.csv'), distances, ledger, policy)
+    # Recover flux-based luminosities from the underlying, epoch-matched fluxes.
+    flux_pairs = {'M06053':'M06051', 'M06336':'M06335', 'M06339':'M06338',
+                  'M06342':'M06341', 'M06345':'M06344'}
+    for row in xrays:
+        mid = row['measurement_id']
+        if mid in ('M01319','M06054'):
+            # Search-only records have no evaluated luminosity or distance input.
+            row['reference_keys'] = ';'.join(k for k in row['reference_keys'].split(';') if not k.startswith('BailerJones'))
+        if mid not in flux_pairs:
+            continue
+        flux = ledger[flux_pairs[mid]]
+        assert flux['source_id'] == row['source_id'] and flux['unit'] in ('erg cm-2 s-1','erg s-1 cm-2')
+        if mid == 'M06053':
+            for key in list(row):
+                if key.startswith(('original_', 'existing_distance_input_')):
+                    row[key] = ''
+            row.update(value='', original_epoch_or_state=flux['epoch_or_state'],
+                       uncertainty_basis='Flux-only errors and distance-only endpoints reported separately',
+                       reference_keys=flux['reference_key'], evidence_location=flux['location'],
+                       review_note='Illustrative bolometric calculation. Absorption convention unknown.',
+                       uncertainty_convention=flux['uncertainty_convention'])
+        else:
+            assert flux['epoch_or_state'] == row['original_epoch_or_state'] and flux['component'] == row['component']
+            row.update(uncertainty_convention='90% confidence limits on published luminosity',
+                       uncertainty_basis='90% confidence limits', spectral_model='absorbed power law')
+        row.update(distance_role='preferred', related_flux_measurement_id=flux['measurement_id'],
+                   input_flux_measurement_id=flux['measurement_id'], rescaling_status='recomputed',
+                   rescaling_method='direct_4pi_d_squared_flux', withheld_reason='',
+                   flux_value_erg_cm2_s=flux['value_numeric'], flux_uncertainty_convention=flux['uncertainty_convention'],
+                   uncertainty_status='separate_flux_and_distance_only')
+        for distance_key, key in [('preferred_distance_pc','at_adopted_value_erg_s'),
+                                  ('distance_lower_pc','value_distance_only_lower_erg_s'),
+                                  ('distance_upper_pc','value_distance_only_upper_erg_s')]:
+            row[key] = 4 * math.pi * (row[distance_key] * radio.PC_CM)**2 * float(flux['value_numeric'])
+        for side in ('minus','plus'):
+            row[f'flux_only_error_{side}_erg_s'] = row['at_adopted_value_erg_s'] * float(flux['error_'+side]) / float(flux['value_numeric'])
+    direct = [direct_route(r) for r in xray.direct_flux_routes(xrays, ledger, distances)]
+    return radios, xrays, direct
+
+
+def build():
+    targets = index(read_csv(OUT / 'targets.csv'), 'source_name')
+    sources = index(read_csv(OUT / 'gaia_source.csv'), 'source_id')
+    assert set(sources) == {t['gaia_dr4_id'] for t in targets.values() if t['gaia_dr4_id']}
+    nss, = read_csv(OUT / 'nss_acceleration_astro.csv')
+    sed = index([d for d in read_csv(C / 'adopted_distances.csv') if d['source_name'] in SED], 'source_name')
+    core = read_csv(C / 'rawdog_systems_core.csv')
+    distances, gaia, keys = {}, {}, {}
+    sky, cmd, coords = [], [], []
+    for s in core:
+        old = s['source_id']
+        g = counterpart(targets[s['source_name']], sources, nss)
+        sid = 'gaia-dr4:' + g['id'] if g['id'] else 'name:askap-j144834-685644'
+        keys[old] = sid
+        gaia[sid] = g
+        del s['gaia_dr3_id']
+        s.update(source_id=sid, **{'gaia_dr4_'+k:v for k,v in g.items()})
+        d = distances[old] = distance(s,g,sed)
+        s.update(preferred_distance_pc=d['distance_pc'], distance_qualification=d['qualification'],
+                 **{k:v for k,v in d.items() if k.startswith('distance_') and k!='distance_pc'})
+        base, native, table = positions(s,g)
+        sky.append(native)
+        coords.append(table)
+        cmd.append(cmd_row(base,d,g))
+    assert len(keys) == len(gaia) == len(core) == len(targets) == 59
+    radios, xrays, direct = luminosities(distances)
+    # Re-key all linked observation identifiers, including compound group keys.
+    pattern = re.compile('|'.join(map(re.escape, keys)))
+
+    def rekey(obj):
+        return json.loads(pattern.sub(lambda m: keys[m[0]], json.dumps(obj, ensure_ascii=False)))
+
+    radios, xrays, direct = rekey([radios, xrays, direct])
+    pol = rekey(read_csv(B / 'polarization_measurements.csv'))
+    for s in core:
+        sid = s['source_id']
+        eligible = [r for r in radios if r['source_id']==sid and r['eligibility_status']=='eligible']
+        s.update(has_absolute_radio_luminosity=any(r['distance_role']=='preferred' for r in eligible),
+                 has_reference_normalized_radio_luminosity=any(r['normalization_distance_pc'] for r in eligible),
+                 has_xray_luminosity_at_adopted_distance=any(
+                     r['source_id']==sid and r['rescaling_status'] in ('existing_retained','recomputed','rescaled')
+                     for r in xrays))
+    write('adopted_distances.csv',list(distances.values()))
+    write('table_coordinates.csv',coords)
+    write('sky_plot_input.csv',sky)
+    write('cmd_plot_input.csv',cmd)
+    write('radio_luminosities.csv',radios)
+    write('radio_analysis_sample.csv',[r for r in radios if r['recommended_group_representative']=='True'])
+    write('xray_luminosities.csv',xrays)
+    write('xray_direct_flux_view.csv',direct)
+    write('polarization_measurements.csv',pol)
+    write('askap_j1448_xray_measurements.csv',rekey(read_csv(WEB / 'askap_j1448_xray_measurements.csv')))
+    from dr4_site import website
+    website(OUT, WEB, core, cmd, coords, rekey, write)
+    write('systems.csv',core)
+    # Stable export metadata for repeated builds from the same release inputs.
+    os.environ.setdefault('SOURCE_DATE_EPOCH', '1797033600')
+    plots.plt.rcParams['svg.hashsalt'] = 'rwdcat-dr4'
+    plots.DATA = OUT
+    plots.FIG = ROOT / 'figures/gaia-dr4'
+    plots.plots(sky,cmd,host_only=True,dr4=True)
+    print('Adopted:',sum(bool(d['distance_pc']) for d in distances.values()),
+          'CMD:',sum(r['included']=='true' for r in cmd))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--refresh', action='store_true', help='refresh selected DR4 records via ESA TAP')
+    parser.add_argument('--background', action='store_true', help='re-query the DR4 field-star sample')
+    args = parser.parse_args()
+    if args.refresh:
+        refresh(read_csv(OUT / 'targets.csv'))
+    if args.background:
+        background(query(BACKGROUND))
+    build()

@@ -1,0 +1,45 @@
+# RWDCat v2.0.0-rc.1 · Gaia DR4
+
+[Systems](../data/gaia-dr4/systems.csv) · [Distances](../data/gaia-dr4/adopted_distances.csv) · [Radio](../data/gaia-dr4/radio_luminosities.csv) · [X-rays](../data/gaia-dr4/xray_luminosities.csv) · [Sky](../figures/gaia-dr4/sky.pdf) · [CMD](../figures/gaia-dr4/cmd.pdf)
+
+All current tables use `source_id` with the prefix `gaia-dr4:` or a name key for the one radio-only identification. Old source URLs and joins based on previous release keys are incompatible. Read `gaia_dr4_id` as a string. Blank cells indicate unavailable, withheld or inapplicable quantities.
+
+## Identification and coordinates
+
+The [reviewed targets](../data/gaia-dr4/targets.csv) select 58 sources in [ESA Gaia DR4](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html), queried on 2026-12-12. Of these, 54 have the ESA probable-match flag. FL Cet, Her 1, RX And and V388 Peg (†) have one candidate each and a false flag. We accepted them after checking propagated positional offsets below 0.11 mas and proper motion differences below 0.2 mas/yr per component. Their absolute G differences are 0.40–0.65 mag. All four are flagged variable. Filter on `gaia_dr4_match == "probable"` for the automatic sample. The nearest DR4 source to ASKAP J144834−685644 is 0.98″ from the MeerKAT position. We leave it unassigned.
+
+Native RA and Dec are ICRS degrees at J2017.5. The sky map uses these positions, with approximate ICRS alignment for the published radio localization. The [main-table coordinates](../data/gaia-dr4/table_coordinates.csv) and cone search use FK5, equinox J2000. We apply the tangent-plane displacement from μα* and μδ over −17.5 yr before transforming the frame. Radial motion, NSS acceleration and covariance propagation are omitted. GPM J071507−114153 retains position epoch J2017.5 without proper motion. The MeerKAT coordinates are retained numerically with unspecified frame and epoch. Use the native astrometry and a suitable motion model for precision work.
+
+Fields prefixed with `gaia_dr4_` follow the archive names. Position errors, parallax, bias and parallax error are in mas. Proper motions and their errors are in mas/yr. Errors are formal standard errors. RUWE is dimensionless. G, BP, RP and BP−RP are observed magnitudes or colours. ST LMi uses the NSS JerkColour solution for parallax, proper motion, their errors and RUWE. V341 Ara uses a variability-induced mover solution. We flag RUWE above 1.4 for review. This heuristic does not automatically exclude unresolved binaries.
+
+## Distances
+
+The archive parallax remains uncorrected in the source table. We subtract [ESA's tentative parallax bias](https://www.cosmos.esa.int/web/gaia/dr4-parallax-bias-correction) for distance inference. For 57 sources the distance table gives posterior quantiles from the likelihood of the corrected parallax p in mas with formal error σ. For distance r in pc we use
+
+    P(r | p) ∝ r² exp(−r/L) exp[−(p − 1000/r)²/(2σ²)].
+
+We integrate in log r over 1–100,000 pc including the Jacobian. The [exponentially decreasing space density prior](https://www2.mpia-hd.mpg.de/homes/bailer-jones/tgas_distances/parallax3.pdf) uses L = 1,350 pc. These are RWDCat estimates. A fixed scale length is a modelling choice and does not describe a fitted spatial distribution of radio white dwarfs. Formal p16/p50/p84 intervals omit zero-point uncertainty, correlations, excess noise and unmodelled binary motion. Distances of high-RUWE systems require caution.
+
+- **54 geometric distances** use the median and p16/p84 bounds. CM Phe and V347 Pup now have RUWE below 1.4 and well-constrained DR4 parallaxes.
+- **Two published SED fits** remain preferred. GLEAM-X J0704−37 has a weak parallax and uses 380 ± 10 pc (Rodriguez et al., M04418). ASKAP J174508.9−505149 has a neighbour at 0.91″ and uses 322 pc with reported bounds 261–392 pc (Knigge et al., M04669). These are model-dependent. The reported intervals have their original conventions. The distance table includes the DR4-only estimates for comparison.
+- **Three distances withheld.** As a sensitivity test we also use L = 300 pc. Outside the two SED cases we withhold a preferred value if the median shifts by more than 25%. This catalog choice affects Her 1 (3.54 to 2.27 kpc). GPM J071507−114153 lacks parallax and ASKAP J144834−685644 lacks a counterpart.
+
+## Luminosities and CMD
+
+The [354 radio records](../data/gaia-dr4/radio_luminosities.csv) retain observation grouping, limits, flux errors and frequency qualifications. For eligible flux density S in μJy, Lν = 4π(d in cm)² S × 10⁻²⁹ erg s⁻¹ Hz⁻¹. Multiply by frequency in Hz for νLν. There are 279 adopted-distance evaluations, 26 coefficients at 1 kpc only, and 49 ineligible entries. Flux and distance effects are separate. Keep limits censored. The [analysis subset](../data/gaia-dr4/radio_analysis_sample.csv) retains the existing conservative representatives.
+
+Of 58 X-ray records, 36 permit distance-squared rescaling, two retain their SED normalization, and five use 4πd²F from measured fluxes (YZ Cnc bolometric and four QS Vir Swift entries, including the combined spectrum). Nine remain withheld and six unavailable. Use `at_adopted_*` for the current evaluation. Published values are labelled separately. Three [direct flux routes](../data/gaia-dr4/xray_direct_flux_view.csv) are related evaluations of existing observations. Avoid counting models or combined exposures as independent. Compare matched energy bands and absorption conventions.
+
+The [CMD input](../data/gaia-dr4/cmd_plot_input.csv) uses the same adopted distances and includes 55 systems. Exclude the three without distance and ASKAP J174508.9−505149 because of potentially contaminated BP/RP. M_G = G + 5 − 5 log₁₀(d/pc), with no extinction correction. Vertical segments transform distance endpoints at fixed G. Horizontal segments combine formal BP and RP errors in quadrature using 2.5/(ln 10 × flux S/N), ignoring covariance and variability. The [DR4 background query](../data/gaia-dr4/background.json) caps the display sample at 20,000 distinct random indices, of which 19,985 lie in the plotted grid. Counts use inverse bias-corrected parallax for these high-S/N field stars only. Query order can vary. This is an illustrative density background with no completeness interpretation.
+
+## Reproduction
+
+Install the packages in `requirements.txt`. From the repository root run
+
+    python scripts/gaia_dr4.py
+    python scripts/check_dr4.py
+    npm run check
+
+Default builds use the selected DR4 extracts and saved density grid. The build reads prior catalog files for non-Gaia measurements, classifications, published SED fits, references and grouping rules. It does not perform an old-release cross-match. Use `--refresh` for the target query and `--background` to replace the field density. Both need curl and the ESA TAP service.
+
+This work uses data from the ESA mission [Gaia](https://www.cosmos.esa.int/web/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC). Funding for DPAC has been provided by national institutions, in particular the institutions participating in the Gaia Multilateral Agreement. See [Gaia credits](https://www.cosmos.esa.int/web/gaia/credits).

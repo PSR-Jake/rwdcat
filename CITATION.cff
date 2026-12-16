@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 title: "RWDCat: Radio White Dwarf Catalog"
 type: dataset
-version: 1.1.0
+version: 2.0.0-rc.1
 authors:
   - family-names: Zhao
     given-names: Jiaqi
@@ -11,7 +11,7 @@ repository-code: "https://github.com/PSR-Jake/rwdcat"
 preferred-citation:
   type: data
   title: "RWDCat: Radio White Dwarf Catalog"
-  version: 1.1.0
+  version: 2.0.0-rc.1
   year: 2026
   authors:
     - family-names: Zhao

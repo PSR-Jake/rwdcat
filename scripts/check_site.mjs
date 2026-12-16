@@ -12,7 +12,7 @@ import {
   formatSeparation,
 } from '../assets/js/coords.js';
 import {
-  selectedCSV, displayClasses, formatSci,
+  csvRows, selectedCSV, displayClasses, formatSci,
   formatSubclassStatus, classTagsHtml,
 } from '../assets/js/format.js';
 
@@ -53,8 +53,8 @@ assert.deepEqual(displayClasses('long_period_transient; long_period_radio_transi
 assert.ok(formatSci(4.9e30).includes('10<sup>30</sup>'));
 
 // 3. Verify all 59 systems & JSON/CSV integrity
-const index = JSON.parse(fs.readFileSync(path.join(root, 'assets/phase-d-v1/index.json'), 'utf8'));
-const coords = JSON.parse(fs.readFileSync(path.join(root, 'assets/table_coordinates_fk5_j2000.json'), 'utf8'));
+const index = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/index.json'), 'utf8'));
+const coords = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/coordinates.json'), 'utf8'));
 assert.equal(index.systems.length, 59);
 assert.equal(coords.systems.length, 59);
 
@@ -66,14 +66,13 @@ assert.ok(sepArSco < 0.2, `Expected AR Sco within 0.2', got ${sepArSco}'`);
 
 // Verify every per-source JSON exists
 for (const s of index.systems) {
-  const sciPath = path.join(root, 'assets/phase-d-v1/sources', `${s.token}.json`);
-  const evPath = path.join(root, 'assets/sources', `${s.token}.json`);
+  const sciPath = path.join(root, 'data/gaia-dr4/sources', `${s.token}.json`);
   assert.ok(fs.existsSync(sciPath), `Missing ${sciPath}`);
-  assert.ok(fs.existsSync(evPath), `Missing ${evPath}`);
+  assert.ok(JSON.parse(fs.readFileSync(sciPath)).evidence.references.length);
 }
 
-// Verify CSV export works cleanly against real rawdog_systems_core.csv
-const coreCsv = fs.readFileSync(path.join(root, 'data/phase-c-v1/generated/rawdog_systems_core.csv'), 'utf8');
+// Verify CSV export works cleanly against the DR4 master table
+const coreCsv = fs.readFileSync(path.join(root, 'data/gaia-dr4/systems.csv'), 'utf8');
 const subsetIds = index.systems.slice(0, 5).map((s) => s.source_id);
 const exported = selectedCSV(coreCsv, 'source_id', subsetIds);
 const lines = exported.trim().split('\r\n');
@@ -109,7 +108,7 @@ const { summarizeRadio } = await import('../assets/js/data.js');
 const checkedRows = new Map();
 const byToken = new Map();
 for (const sys of index.systems) {
-  const bundle = JSON.parse(fs.readFileSync(path.join(root, 'assets/phase-d-v1/sources', sys.token + '.json')));
+  const bundle = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/sources', sys.token + '.json')));
   byToken.set(sys.token, bundle);
   for (const row of bundle.radio) {
     const id = row.radio_record_id;
@@ -199,13 +198,13 @@ assert.equal(shouldDefaultShowAllRadio(byToken.get(qsVirSys.token).radio), false
 
 // A13-05 & A13-06: Deduplicate identical DOI/bibcode refs and disambiguate colliding short citations
 const her1Sys = index.systems.find((s) => s.source_name === 'Her 1');
-const her1Ev = JSON.parse(fs.readFileSync(path.join(root, 'assets/sources', her1Sys.token + '.json'), 'utf8'));
-const her1Grouped = groupReferences(her1Ev.references, {}, index.references);
+const her1Ev = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/sources', her1Sys.token + '.json'), 'utf8'));
+const her1Grouped = groupReferences(her1Ev.evidence.references, {}, index.references);
 const barrett20Groups = her1Grouped.filter((g) => g.keys.some((k) => k.startsWith('Barrett+20')));
 assert.equal(barrett20Groups.length, 1);
 assert.deepEqual(barrett20Groups[0].keys.sort(), ['Barrett+20', 'Barrett+20_Her1']);
-const j1912Ev = JSON.parse(fs.readFileSync(path.join(root, 'assets/sources', j1912Sys.token + '.json'), 'utf8'));
-const j1912Grouped = groupReferences(j1912Ev.references, {}, index.references);
+const j1912Ev = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/sources', j1912Sys.token + '.json'), 'utf8'));
+const j1912Grouped = groupReferences(j1912Ev.evidence.references, {}, index.references);
 const pelisoliGroups = j1912Grouped.filter((g) => g.shortCitation === 'Pelisoli et al. (2023)');
 assert.equal(pelisoliGroups.length, 2);
 assert.notEqual(pelisoliGroups[0].disambiguator, pelisoliGroups[1].disambiguator);
@@ -242,17 +241,35 @@ try {
     return { ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(root, file))) };
   };
   const catalog = await loadCatalog();
+  const dr4Csv = fs.readFileSync(path.join(root, 'data/gaia-dr4/systems.csv'), 'utf8');
+  const [header, ...rows] = csvRows(dr4Csv);
+  assert.doesNotMatch(dr4Csv, /dr3/i);
+  assert.equal(catalog.systems.filter(s => s.cmd.included === 'true').length, 55);
+  assert.equal(catalog.systems.filter(s => s.gaia.id).length, 58);
+  assert.equal(rows.length, 59);
+  assert.equal(catalog.systems.filter(s => s.gaia.match === 'reviewed').length, 4);
+  assert.equal(catalog.systems.filter(s => s.gaia.parallax).length, 57);
+  for (const row of rows) {
+    const sys = catalog.byId.get(row[0]);
+    assert.equal(row.length, header.length);
+    for (const [key, value] of Object.entries(sys.gaia)) {
+      assert.equal(row[header.indexOf('gaia_dr4_' + key)], value);
+    }
+    if (sys.gaia.id) assert.ok(sys.searchText.includes('gaia dr4 ' + sys.gaia.id));
+  }
+  assert.deepEqual(csvRows(selectedCSV(dr4Csv, 'source_id', subsetIds)).slice(1),
+    subsetIds.map(id => rows.find(r => r[0] === id)));
   const arScoCat = catalog.byId.get(arScoSys.source_id);
   const j1448Sys = catalog.systems.find((s) => s.source_name === 'ASKAP J144834-685644');
   const arCoordsHtml = formatCoordsBar(arScoCat);
-  assert.match(arCoordsHtml, /ICRS J2016\.0/);
+  assert.match(arCoordsHtml, /ICRS J2017\.5/);
   assert.match(arCoordsHtml, new RegExp(arScoCat.raJ2000.toFixed(4).replace('.', '\\.')));
   const j1448CoordsHtml = formatCoordsBar(j1448Sys);
   assert.match(j1448CoordsHtml, /Published radio \(epoch unspecified\)/);
-  assert.doesNotMatch(j1448CoordsHtml, /J2016\.0/);
+  assert.doesNotMatch(j1448CoordsHtml, /J2017\.5/);
 
   // Batch 2 P01-P06 invariants in loaded catalog
-  assert.equal(catalog.systems.filter((s) => s.distancePc !== null).length, 55);
+  assert.equal(catalog.systems.filter((s) => s.distancePc !== null).length, 56);
   const j1745 = catalog.systems.find((s) => s.source_name === 'ASKAP J174508.9-505149');
   assert.ok(j1745.classes.includes('cataclysmic_variable') && j1745.classes.includes('long_period_radio_transient'));
   const qsVirCat = catalog.byId.get(qsVirSys.source_id);
@@ -272,7 +289,7 @@ try {
   assert.equal(gleamR79.publication_detection_status, 'detection');
 
   for (const sys of catalog.systems) {
-    const bundle = JSON.parse(fs.readFileSync(path.join(root, 'assets/phase-d-v1/sources', sys.token + '.json')));
+    const bundle = JSON.parse(fs.readFileSync(path.join(root, 'data/gaia-dr4/sources', sys.token + '.json')));
     for (const [kind, summary, value, field] of [
       ['radio', sys.radioSummary, sys.radioSummary.repLnu, 'radio_record_id'],
       ['xray', sys.xraySummary, sys.xraySummary.repLx, 'measurement_id'],

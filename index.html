@@ -27,7 +27,7 @@
         <img src="assets/rwdcat-mark.png" width="44" height="32" alt="">
         <span class="brand-text">
           <strong>RWDCat</strong>
-          <span class="version-pill">v1.1.0</span>
+          <span class="version-pill">v2.0.0-rc.1</span>
         </span>
       </a>
 
@@ -67,7 +67,7 @@
         <div class="search-row">
           <div class="search-input-wrap">
             <svg class="search-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8.5 3a5.5 5.5 0 1 0 3.47 9.77l4.13 4.13a.75.75 0 1 0 1.06-1.06l-4.13-4.13A5.5 5.5 0 0 0 8.5 3ZM4.5 8.5a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z"/></svg>
-            <input id="search-input" type="search" placeholder="Search name, alias, Gaia ID, ref, or RA Dec (e.g. 16:21:47 -22:53:11)" autocomplete="off" spellcheck="false" aria-label="Search systems by name, alias, Gaia DR3 ID, reference, or coordinates for cone search">
+            <input id="search-input" type="search" placeholder="Search name, alias, Gaia ID, ref, or RA Dec (e.g. 16:21:47 -22:53:11)" autocomplete="off" spellcheck="false" aria-label="Search systems by name, alias, Gaia DR4 ID, reference, or coordinates for cone search">
             <kbd class="shortcut-hint" aria-hidden="true">/</kbd>
             <button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>×</button>
           </div>
@@ -269,21 +269,21 @@
               <p id="sky-count" class="muted-sm">59 plotted / 59 eligible</p>
             </div>
             <div class="download-pills">
-              <a download href="figures/v1.0.4-web-r26/rawdog_sky.pdf">PDF</a>
-              <a download href="figures/v1.0.4-web-r26/rawdog_sky.svg">SVG</a>
-              <a download href="figures/v1.0.4-web-r26/rawdog_sky.png">PNG</a>
-              <a download href="data/v1.0.4/sky_plot_input.csv">CSV</a>
+              <a download href="figures/gaia-dr4/sky.pdf">PDF</a>
+              <a download href="figures/gaia-dr4/sky.svg">SVG</a>
+              <a download href="figures/gaia-dr4/sky.png">PNG</a>
+              <a download href="data/gaia-dr4/sky_plot_input.csv">CSV</a>
             </div>
           </div>
           <div class="svg-frame">
-            <object id="sky-plot" class="pub-plot" data="figures/v1.0.4-web-r26/rawdog_sky.svg" type="image/svg+xml" aria-label="Interactive equatorial and Galactic Mollweide maps">
-              <img src="figures/v1.0.4-web-r26/rawdog_sky.png" alt="Equatorial and Galactic all-sky maps of 59 RWDCat systems">
+            <object id="sky-plot" class="pub-plot" data="figures/gaia-dr4/sky.svg" type="image/svg+xml" aria-label="Interactive equatorial and Galactic Mollweide maps">
+              <img src="figures/gaia-dr4/sky.png" alt="Equatorial and Galactic all-sky maps of 59 RWDCat systems">
             </object>
           </div>
-          <p class="figure-caption">Equatorial (ICRS J2016.0) and Galactic Mollweide projections of all 59 RWDCat systems (frozen v1.0.4 web r26 snapshot). Literature-selected sample; not uniformly surveyed.</p>
+          <p class="figure-caption">Equatorial (ICRS J2017.5) and Galactic Mollweide projections of all 59 RWDCat systems. Literature-selected sample; not uniformly surveyed.</p>
           <details class="compact-details">
             <summary>Coordinate provenance &amp; credits</summary>
-            <p>Native Gaia DR3 ICRS positions at J2016.0 for 58 systems; ASKAP J144834−685644 uses its published MeerKAT localization. Includes ESA Gaia astrometry processed by DPAC. <a href="docs/PLOTTING_METHODS.md">Plotting methods</a> · <a href="LICENSING.md#source-credits">Upstream credits</a>.</p>
+            <p>Native Gaia DR4 ICRS positions at J2017.5 for 58 systems; ASKAP J144834−685644 uses its published MeerKAT localization. Includes ESA Gaia astrometry processed by DPAC. <a href="docs/GAIA_DR4.md">Plotting methods</a> · <a href="LICENSING.md#source-credits">Upstream credits</a>.</p>
           </details>
         </article>
 
@@ -291,25 +291,26 @@
           <div class="card-header">
             <div>
               <h2>02 · Gaia Color–Magnitude Diagram</h2>
-              <p id="cmd-count" class="muted-sm">56 plotted / 56 eligible · 3 excluded</p>
+              <p id="cmd-count" class="muted-sm">55 plotted / 55 eligible · 4 excluded</p>
             </div>
             <div class="download-pills">
-              <a download href="figures/v1.0.4-web-r26/rawdog_cmd.pdf">PDF</a>
-              <a download href="figures/v1.0.4-web-r26/rawdog_cmd.svg">SVG</a>
-              <a download href="figures/v1.0.4-web-r26/rawdog_cmd.png">PNG</a>
-              <a download href="data/v1.0.4/cmd_plot_input.csv">CSV</a>
+              <a download href="figures/gaia-dr4/cmd.pdf">PDF</a>
+              <a download href="figures/gaia-dr4/cmd.svg">SVG</a>
+              <a download href="figures/gaia-dr4/cmd.png">PNG</a>
+              <a download href="data/gaia-dr4/cmd_plot_input.csv">CSV</a>
             </div>
           </div>
           <div class="svg-frame svg-frame-cmd">
-            <object id="cmd-plot" class="pub-plot" data="figures/v1.0.4-web-r26/rawdog_cmd.svg" type="image/svg+xml" aria-label="Interactive observed Gaia color magnitude diagram">
-              <img src="figures/v1.0.4-web-r26/rawdog_cmd.png" alt="Observed Gaia BP minus RP and absolute G magnitude for 56 systems">
+            <object id="cmd-plot" class="pub-plot" data="figures/gaia-dr4/cmd.svg" type="image/svg+xml" aria-label="Interactive observed Gaia color magnitude diagram">
+              <img src="figures/gaia-dr4/cmd.png" alt="Observed Gaia BP minus RP and absolute G magnitude for 55 systems">
             </object>
           </div>
-          <p class="figure-caption">Observed unresolved Gaia photometry (not extinction-corrected) over Gaia field-star density (frozen v1.0.4 web r26 snapshot). The notes below explain the three source exclusions.</p>
+          <p class="figure-caption">Observed unresolved Gaia DR4 photometry (not extinction-corrected) over Gaia DR4 field-star density. The notes below explain the four source exclusions.</p>
           <details class="compact-details">
             <summary>Distance adoptions, exclusions &amp; credits</summary>
-            <p>M<sub>G</sub> = G + 5 − 5 log<sub>10</sub>(d / pc) using adopted distances (geometric posteriors or published SED distance). This snapshot plots 56 CMD distances vs. 55 core adopted distances (54 shared, 2 CMD-only Gaia posteriors withheld pending high-RUWE review for CM Phe and V347 Pup, and 1 core-only SED distance for ASKAP J1745). <a href="docs/PLOTTING_METHODS.md">Methods &amp; provenance</a> · <a href="docs/CMD_REVISION_WEB_R13.md">Distance adoption notes</a>.</p>
+            <p>M<sub>G</sub> = G + 5 − 5 log<sub>10</sub>(d / pc) using adopted distances (geometric posteriors or published SED distance). 55 of 56 systems with distances have usable colours. <a href="docs/GAIA_DR4.md">Methods and selection</a>.</p>
             <ul>
+              <li><strong>Her 1</strong> has a prior-sensitive distance posterior.</li>
               <li><strong>ASKAP J174508.9−505149</strong> has a model-dependent distance of 322 pc. A neighbor 0.9″ away contaminates the Gaia BP/RP color.</li>
               <li><strong>ASKAP J144834−685644</strong> lacks a secure Gaia counterpart and an adopted distance.</li>
               <li><strong>GPM J071507−114153</strong> has Gaia photometry and a position-only astrometric solution. It has no adopted distance.</li>
@@ -326,7 +327,7 @@
           <h1 id="data-heading">Data, Guide &amp; Community</h1>
           <p class="subtitle">Download complete machine-readable tables, load RWDCat in Python, cite the catalog, or submit a newly discovered system.</p>
         </div>
-        <a class="btn btn-primary" href="https://github.com/PSR-Jake/rwdcat/releases/tag/v1.1.0" target="_blank" rel="noopener">v1.1.0 Release on GitHub ↗</a>
+        <a class="btn btn-primary" download href="data/gaia-dr4/systems.csv">Download DR4 systems</a>
       </div>
 
       <section class="data-section" aria-labelledby="tables-heading">
@@ -335,12 +336,13 @@
           <article class="resource-card">
             <div class="resource-top">
               <h3>Master Systems Table</h3>
-              <span class="meta-tag">59 rows · 46 cols</span>
+              <span class="meta-tag">59 rows · 81 cols</span>
             </div>
-            <p>One row per system with coordinates, adopted distances, orbital/spin/recurrence periods, magnetic fields, and multi-wavelength flags.</p>
+            <p>Gaia DR4 positions and photometry for 58 systems, including four reviewed identifications (†). Distances, luminosities, sky coordinates and CMD use the current selections.</p>
             <div class="resource-links">
-              <a download href="data/phase-c-v1/generated/rawdog_systems_core.csv" class="btn btn-secondary btn-sm">Download CSV</a>
-              <a download href="assets/table_coordinates_fk5_j2000.csv" class="quiet-link">FK5/J2000 coords CSV</a>
+              <a download href="data/gaia-dr4/systems.csv" class="btn btn-secondary btn-sm">Download CSV with DR4</a>
+              <a href="docs/GAIA_DR4.md" class="quiet-link">DR4 methods</a>
+              <a download href="data/gaia-dr4/table_coordinates.csv" class="quiet-link">FK5/J2000 coords CSV</a>
             </div>
           </article>
 
@@ -351,8 +353,8 @@
             </div>
             <p>Normalized radio measurements across frequencies with fluxes, upper limits, Lν, νLν, 1 kpc coefficients, and conservative-sample flags.</p>
             <div class="resource-links">
-              <a download href="data/phase-c-v1/generated/radio_luminosities.csv" class="btn btn-secondary btn-sm">Download CSV</a>
-              <a download href="data/phase-c-v1/generated/radio_analysis_sample.csv" class="quiet-link">Analysis sample CSV</a>
+              <a download href="data/gaia-dr4/radio_luminosities.csv" class="btn btn-secondary btn-sm">Download CSV</a>
+              <a download href="data/gaia-dr4/radio_analysis_sample.csv" class="quiet-link">Analysis sample CSV</a>
             </div>
           </article>
 
@@ -363,7 +365,7 @@
             </div>
             <p>Circular and linear polarization measurements (radio and archival optical records), fractions, handedness/sign conventions, and upper limits.</p>
             <div class="resource-links">
-              <a download href="data/phase-b-v1/generated/polarization_measurements.csv" class="btn btn-secondary btn-sm">Download CSV</a>
+              <a download href="data/gaia-dr4/polarization_measurements.csv" class="btn btn-secondary btn-sm">Download CSV</a>
             </div>
           </article>
 
@@ -374,36 +376,26 @@
             </div>
             <p>Published X-ray luminosities rescaled to adopted distances, energy bands, absorption conventions, spectral models, and direct flux routes.</p>
             <div class="resource-links">
-              <a download href="data/phase-c-v1/generated/xray_luminosities.csv" class="btn btn-secondary btn-sm">Download CSV</a>
-              <a download href="assets/phase-d-v1/xray_direct_flux_view.csv" class="quiet-link">Direct flux routes CSV</a>
-              <a download href="assets/phase-d-v1/askap_j1448_xray_measurements.csv" class="quiet-link">ASKAP J1448−68 measurements CSV</a>
+              <a download href="data/gaia-dr4/xray_luminosities.csv" class="btn btn-secondary btn-sm">Download CSV</a>
+              <a download href="data/gaia-dr4/xray_direct_flux_view.csv" class="quiet-link">Direct flux routes CSV</a>
+              <a download href="data/gaia-dr4/askap_j1448_xray_measurements.csv" class="quiet-link">ASKAP J1448−68 measurements CSV</a>
             </div>
           </article>
 
           <article class="resource-card">
             <div class="resource-top">
               <h3>Adopted Distances &amp; Evidence</h3>
-              <span class="meta-tag"><span id="distance-count">59 systems · 55 adopted distances</span></span>
+              <span class="meta-tag"><span id="distance-count">59 systems · 56 adopted distances</span></span>
             </div>
-            <p>Adopted distance table, full evidence ledger (7,219 records), source aliases, and verified arXiv/ADS/DOI reference manifest.</p>
+            <p>Adopted distance table, observational evidence ledger, and verified arXiv/ADS/DOI reference manifest.</p>
             <div class="resource-links">
-              <a download href="data/phase-c-v1/generated/adopted_distances.csv" class="btn btn-secondary btn-sm">Distances CSV</a>
-              <a download href="data/v1.0.4/rawdog_references.csv" class="quiet-link">References CSV</a>
-              <a download href="data/v1.0.4/rawdog_measurements.csv" class="quiet-link">Full ledger CSV</a>
+              <a download href="data/gaia-dr4/adopted_distances.csv" class="btn btn-secondary btn-sm">Distances CSV</a>
+              <a download href="data/gaia-dr4/references.csv" class="quiet-link">References CSV</a>
+              <a download href="data/gaia-dr4/measurements.csv" class="quiet-link">Observations CSV</a>
             </div>
           </article>
 
-          <article class="resource-card resource-card-accent">
-            <div class="resource-top">
-              <h3>Complete Versioned Archives</h3>
-              <span class="meta-tag">Frozen snapshots</span>
-            </div>
-            <p>Download the complete release bundle or browse all schemas, build scripts, and checksums directly in the GitHub repository.</p>
-            <div class="resource-links">
-              <a download href="data/RAWDOG-v1.0.4.zip" class="btn btn-secondary btn-sm">v1.0.4 Evidence ZIP</a>
-              <a href="https://github.com/PSR-Jake/rwdcat/tree/main/data" target="_blank" rel="noopener" class="quiet-link">Browse all files on GitHub ↗</a>
-            </div>
-          </article>
+
         </div>
       </section>
 
@@ -418,16 +410,16 @@
 from astropy.coordinates import SkyCoord
 import astropy.units as u
 
-BASE = "https://psr-jake.github.io/rwdcat/data/phase-c-v1/generated"
-systems = pd.read_csv(f"{BASE}/rawdog_systems_core.csv", dtype={"gaia_dr3_id": "string"})
+BASE = "https://psr-jake.github.io/rwdcat/data/gaia-dr4"
+systems = pd.read_csv(f"{BASE}/systems.csv",
+                      dtype={"gaia_dr4_id": "string"})
 radio   = pd.read_csv(f"{BASE}/radio_luminosities.csv")
 
-# Cross-match your targets against RWDCat
-# Inspect the coordinate provenance separately for sources with other frames.
-icrs = systems.loc[systems["coordinate_frame"].eq("ICRS")]
+# Native DR4 positions for matched systems
 from astropy.time import Time
-coords = SkyCoord(icrs["ra_deg"].values * u.deg, icrs["dec_deg"].values * u.deg,
-                  frame="icrs", obstime=Time(icrs["coordinate_epoch"].tolist(), format="jyear_str"))
+dr4 = systems.dropna(subset=["gaia_dr4_id"])
+coords = SkyCoord(dr4["gaia_dr4_ra"].values * u.deg, dr4["gaia_dr4_dec"].values * u.deg,
+                  frame="icrs", obstime=Time(dr4["gaia_dr4_ref_epoch"].values, format="jyear"))
 print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre>
         </article>
 
@@ -436,11 +428,11 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
             <h2>Cite RWDCat</h2>
             <button type="button" class="btn btn-secondary btn-sm copy-code-btn" data-copy-target="bibtex-snippet">Copy BibTeX</button>
           </div>
-          <p class="citation-plain">Zhao, J. (2026). <em>RWDCat: Radio White Dwarf Catalog (v1.1.0)</em>. <a href="https://github.com/PSR-Jake/rwdcat" target="_blank" rel="noopener">github.com/PSR-Jake/rwdcat</a>.</p>
+          <p class="citation-plain">Zhao, J. (2026). <em>RWDCat: Radio White Dwarf Catalog (v2.0.0-rc.1)</em>. <a href="https://github.com/PSR-Jake/rwdcat" target="_blank" rel="noopener">github.com/PSR-Jake/rwdcat</a>.</p>
           <pre class="code-block"><code id="bibtex-snippet">@misc{zhao2026rwdcat,
   author       = {Zhao, Jiaqi},
   title        = {{RWDCat: Radio White Dwarf Catalog}},
-  version      = {1.1.0},
+  version      = {2.0.0-rc.1},
   year         = {2026},
   publisher    = {GitHub},
   howpublished = {\url{https://github.com/PSR-Jake/rwdcat}}
@@ -467,27 +459,9 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
             <li><strong>Overlapping classes:</strong> <code>mCV</code> is a subset of <code>CV</code>; other tags (<code>WD Pulsar</code>, <code>LPT</code>) can overlap without implying a single evolutionary track.</li>
             <li><strong>Host confidence:</strong> Filled markers (<strong>●</strong>) indicate an established WD host; open markers (<strong>○</strong>) mark inferred or proposed hosts.</li>
             <li><strong>Distinct clocks:</strong> Orbital (<code>P_orb</code>), WD spin (<code>P_spin</code>), radio recurrence (<code>P_rec</code>), and beat periods are stored separately and never conflated.</li>
-            <li><strong>Coordinates:</strong> Table displays FK5/J2000 sexagesimal for observing convenience; ICRS J2016.0 Gaia positions are retained in the core CSV and sky map.</li>
+            <li><strong>Coordinates:</strong> Table displays FK5/J2000 sexagesimal for observing convenience; ICRS J2017.5 Gaia positions are retained in the core CSV and sky map.</li>
           </ul>
-          <div class="doc-links">
-            <a href="docs/USER_GUIDE.md">User Guide</a>
-            <a href="docs/DATA_DICTIONARY.md">Data Dictionary</a>
-            <a href="docs/PLOTTING_METHODS.md">Plotting Methods</a>
-            <a href="docs/TABLE_COORDINATES_FK5_J2000.md">Coordinates</a>
-            <a href="docs/RELEASE_1.1.0.md">Release 1.1.0 Notes</a>
-          </div>
-          <details class="compact-details">
-            <summary>Historical releases &amp; verification archives (v1.0.0 – v1.0.4)</summary>
-            <p class="archive-links">
-              <a download href="data/RAWDOG-v1.0.0.zip">v1.0.0 ZIP</a> ·
-              <a download href="data/RAWDOG-v1.0.1.zip">v1.0.1 ZIP</a> ·
-              <a download href="data/RAWDOG-v1.0.2.zip">v1.0.2 ZIP</a> ·
-              <a download href="data/RAWDOG-v1.0.3.zip">v1.0.3 ZIP</a> ·
-              <a download href="data/RAWDOG-v1.0.4.zip">v1.0.4 ZIP</a> ·
-              <a href="docs/RELEASE_NOTES.md">Full Changelog</a> ·
-              <a href="docs/REPRODUCING.md">Reproducibility</a>
-            </p>
-          </details>
+          <div class="doc-links"><a href="docs/GAIA_DR4.md">Gaia DR4 methods, coordinates and data dictionary</a></div>
         </article>
       </div>
     </section>
@@ -495,7 +469,7 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span><strong>RWDCat</strong> v1.1.0 · Curated by Jiaqi Zhao</span>
+      <span><strong>RWDCat</strong> v2.0.0-rc.1 · Curated by Jiaqi Zhao</span>
       <span class="footer-links">
         <a href="https://github.com/PSR-Jake/rwdcat" target="_blank" rel="noopener">GitHub</a>
         <a href="docs/USER_GUIDE.md">User Guide</a>
@@ -531,7 +505,7 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
 
   <noscript>
     <div class="noscript-banner">
-      Interactive catalog search requires JavaScript. You can still download all CSV tables directly from <a href="data/phase-c-v1/generated/rawdog_systems_core.csv">rawdog_systems_core.csv</a> or browse <a href="https://github.com/PSR-Jake/rwdcat">GitHub</a>.
+      Interactive catalog search requires JavaScript. You can still download the <a href="data/gaia-dr4/systems.csv">systems table with Gaia DR4</a> or browse <a href="https://github.com/PSR-Jake/rwdcat">GitHub</a>.
     </div>
   </noscript>
 
