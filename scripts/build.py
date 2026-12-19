@@ -6,6 +6,7 @@ from collections import defaultdict
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap, PowerNorm
 from matplotlib.lines import Line2D
 import numpy as np
 from astropy.coordinates import SkyCoord
@@ -75,11 +76,21 @@ def build_inputs(summary,by_source,by_id):
     write('sky_plot_input.csv',sky);write('cmd_plot_input.csv',cmd)
     return sky,cmd
 
-def point(ax,row,x,y,*,host_only=False):
+def point(ax,row,x,y,*,host_only=False,halo=False):
     color,marker,_=STYLES[row['display_group']]
     edge='#1864ab' if row['display_group']=='long_period_transient' and 'magnetic_cv' in row['classification_labels'] else color
     open_marker = row['white_dwarf_host_confidence'] != 'established' if host_only else row['qualified_status'] == 'true'
-    p=ax.scatter([x],[y],s=55,marker=marker,facecolors='none' if open_marker else color,edgecolors=edge,linewidths=1.3,zorder=5)
+    if halo:
+        size = 64 if open_marker else 62
+        face = 'white' if open_marker else color
+        edge_color = edge if open_marker else 'white'
+        lw = 1.5 if open_marker else 0.75
+    else:
+        size = 55
+        face = 'none' if open_marker else color
+        edge_color = edge
+        lw = 1.3
+    p=ax.scatter([x],[y],s=size,marker=marker,facecolors=face,edgecolors=edge_color,linewidths=lw,zorder=5)
     p.set_gid('point-'+row.get('glyph_token',row['token'])+'-'+str(len(ax.figure.axes)));p.set_urls(['../../index.html#source='+urllib.parse.quote(row['source_id'],safe='')])
 
 def exports(fig,name,rows):
@@ -105,7 +116,12 @@ def legend(fig,*,host_only=False):
 def plots(sky,cmd,*,host_only=False,dr4=False):
     label_text = 'RWDCat · Gaia DR4' if dr4 else 'RAWDOG ' + DATA.name.removeprefix('v')
     epoch = 'J2017.5' if dr4 else 'J2016.0'
-    plt.rcParams.update({'font.size':11,'svg.fonttype':'none','font.family':'DejaVu Sans','axes.spines.top':False,'axes.spines.right':False})
+    rc = {'font.size':11,'svg.fonttype':'none','axes.spines.top':False,'axes.spines.right':False}
+    if dr4:
+        rc.update({'font.family':'sans-serif','font.sans-serif':['DejaVu Sans','Helvetica','Arial','sans-serif']})
+    else:
+        rc['font.family'] = 'DejaVu Sans'
+    plt.rcParams.update(rc)
     fig=plt.figure(figsize=(14,11));fig.subplots_adjust(top=.89,bottom=.13,hspace=.46,left=.08,right=.96)
     version=DATA.name.removeprefix('v');fallback=sum(r['fallback_status']=='literature radio position' for r in sky)
     for n,(lon,lat,title,label) in enumerate([('ra_deg','dec_deg',f'Equatorial · Gaia ICRS {epoch} + {fallback} literature radio position(s)','Right ascension (hours; increases leftward)'),('galactic_l_deg','galactic_b_deg','Galactic · transformed from the same selected position','Galactic longitude (degrees; increases leftward)')],1):
@@ -120,20 +136,43 @@ def plots(sky,cmd,*,host_only=False,dr4=False):
         cmd_plot(cmd, version, host_only=host_only)
 
 def cmd_plot(cmd,version,annotate_gleam=True,basis='geometric-distance CMD',*,host_only=False,dr4=False):
-    plt.rcParams.update({'font.size':11,'svg.fonttype':'none','font.family':'DejaVu Sans','axes.spines.top':False,'axes.spines.right':False})
+    rc = {'font.size':11,'svg.fonttype':'none','axes.spines.top':False,'axes.spines.right':False}
+    if dr4:
+        rc.update({'font.family':'sans-serif','font.sans-serif':['DejaVu Sans','Helvetica','Arial','sans-serif']})
+    else:
+        rc['font.family'] = 'DejaVu Sans'
+    plt.rcParams.update(rc)
     fig,ax=plt.subplots(figsize=(9,9));fig.subplots_adjust(bottom=.18,top=.91,left=.12,right=.96)
     density=read('cmd_background_density.csv');h=np.zeros((220,230))
     for r in density:
         i=round((float(r['bp_rp_left'])+1)/.025);j=round((float(r['M_G_lower'])+5)/.1);h[i,j]=float(r['count'])
-    ax.pcolormesh(np.linspace(-1,4.5,221),np.linspace(-5,18,231),np.ma.masked_where(h.T==0,np.log10(h.T+1)),cmap='Greys',vmin=0,vmax=1.6 if dr4 else 4.5,alpha=.65,rasterized=True)
+    z = np.ma.masked_where(h.T==0,np.log10(h.T+1))
+    if dr4:
+        cmap = ListedColormap(plt.cm.Greys(np.linspace(0.12, 0.78, 256)))
+        norm = PowerNorm(gamma=0.75, vmin=0.15, vmax=float(np.log10(h.max() + 1)))
+        ax.pcolormesh(np.linspace(-1,4.5,221),np.linspace(-5,18,231),z,cmap=cmap,norm=norm,alpha=.82,shading='flat',rasterized=True,zorder=1)
+    else:
+        ax.pcolormesh(np.linspace(-1,4.5,221),np.linspace(-5,18,231),z,cmap='Greys',vmin=0,vmax=4.5,alpha=.65,rasterized=True)
     used=[r for r in cmd if r['included']=='true']
+    err_lw, err_alpha = (0.85, 0.65) if dr4 else (0.7, 0.6)
     for r in used:
         x,y=r['BP_RP_observed_mag'],r['M_G_observed_mag'];color=STYLES[r['display_group']][0]
-        if r['M_G_lower_from_distance_upper'] is not None and r['M_G_upper_from_distance_lower'] is not None:ax.vlines(x,r['M_G_lower_from_distance_upper'],r['M_G_upper_from_distance_lower'],color=color,lw=.7,alpha=.6,zorder=4).set_gid('bound-'+r['token'])
-        if r['BP_RP_error_approx_mag'] is not None:ax.hlines(y,x-r['BP_RP_error_approx_mag'],x+r['BP_RP_error_approx_mag'],color=color,lw=.7,alpha=.6,zorder=4).set_gid('color-'+r['token'])
-        point(ax,r,x,y,host_only=host_only)
+        if r['M_G_lower_from_distance_upper'] is not None and r['M_G_upper_from_distance_lower'] is not None:ax.vlines(x,r['M_G_lower_from_distance_upper'],r['M_G_upper_from_distance_lower'],color=color,lw=err_lw,alpha=err_alpha,zorder=4).set_gid('bound-'+r['token'])
+        if r['BP_RP_error_approx_mag'] is not None:ax.hlines(y,x-r['BP_RP_error_approx_mag'],x+r['BP_RP_error_approx_mag'],color=color,lw=err_lw,alpha=err_alpha,zorder=4).set_gid('color-'+r['token'])
+        point(ax,r,x,y,host_only=host_only,halo=dr4)
         if annotate_gleam and r['source_name']=='GLEAM-X J0704-37':ax.annotate('GLEAM-X\nprior sensitive',(x,y),xytext=(9,-16),textcoords='offset points',fontsize=8,color=color).set_gid('bound-'+r['token']+'-label')
-    ax.set_xlim(-1,4.5);ax.set_ylim(18,-5);ax.set_xlabel('Observed Gaia BP − RP (mag)');ax.set_ylabel('Absolute Gaia G magnitude (mag)');ax.grid(alpha=.15);ax.set_title('Unresolved system light · NOT extinction corrected',fontsize=12);fig.suptitle(('RWDCat · Gaia DR4' if dr4 else f'RAWDOG {version}')+f' · {basis} · {len(used)} / {len(cmd)} systems',fontsize=16);legend(fig,host_only=host_only);exports(fig,'cmd' if dr4 else 'rawdog_cmd',used)
+    if dr4:
+        ax.set_xlim(-0.7, 4.5); ax.set_ylim(17.0, -1.5)
+        ax.minorticks_on(); ax.set_axisbelow(True)
+        ax.grid(True, which='major', color='#dee2e6', alpha=.55, linewidth=.6)
+        ax.text(2.65, 7.2, 'Main sequence', color='#495057', fontsize=9.5, style='italic', zorder=3)
+        ax.text(0.05, 16.25, 'White dwarf cooling track', color='#495057', fontsize=9.5, style='italic', zorder=3)
+        ax.set_title('Unresolved system light · NOT extinction corrected · Gaia DR4 ≤ 100 pc background', fontsize=10.5, color='#495057', pad=10)
+        fig.suptitle(f'RWDCat · Gaia DR4 · {basis} · {len(used)} / {len(cmd)} systems', fontsize=15, fontweight='semibold')
+    else:
+        ax.set_xlim(-1,4.5);ax.set_ylim(18,-5)
+        ax.grid(alpha=.15);ax.set_title('Unresolved system light · NOT extinction corrected',fontsize=12);fig.suptitle(f'RAWDOG {version} · {basis} · {len(used)} / {len(cmd)} systems',fontsize=16)
+    ax.set_xlabel('Observed Gaia BP − RP (mag)');ax.set_ylabel('Absolute Gaia G magnitude (mag)');legend(fig,host_only=host_only);exports(fig,'cmd' if dr4 else 'rawdog_cmd',used)
 
 def website_data(summary,measurements,sky,cmd):
     out=ROOT/'assets/sources';out.mkdir(parents=True,exist_ok=True)

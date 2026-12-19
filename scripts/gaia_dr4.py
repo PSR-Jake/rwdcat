@@ -21,7 +21,24 @@ import build as plots
 
 OUT = ROOT / 'data/gaia-dr4'
 TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
-BACKGROUND = "SELECT TOP 20000 random_index,bp_rp,phot_g_mean_mag,parallax,tentative_parallax_bias FROM gaiadr4.gaia_source WHERE random_index < 1000000 AND parallax_over_error >= 10 AND ruwe > 0 AND ruwe < 1.4 AND bp_rp IS NOT NULL AND tentative_parallax_bias IS NOT NULL AND unreliable_astrometry='false' AND unreliable_g_photometry='false'"
+BACKGROUND = (
+    "SELECT ix, iy, COUNT(*) AS n FROM ("
+    "SELECT FLOOR((bp_rp + 1.0) / 0.025) AS ix, "
+    "FLOOR((phot_g_mean_mag + 5.0 * LOG10(parallax - tentative_parallax_bias) - 10.0 + 5.0) / 0.1) AS iy "
+    "FROM gaiadr4.gaia_source "
+    "WHERE parallax >= 9.9 AND (parallax - tentative_parallax_bias) >= 10.0 "
+    "AND parallax_over_error >= 10 AND ruwe > 0 AND ruwe < 1.4 "
+    "AND bp_rp IS NOT NULL AND tentative_parallax_bias IS NOT NULL "
+    "AND unreliable_astrometry='false' AND unreliable_g_photometry='false' "
+    "AND blended=0 "
+    "AND phot_g_mean_flux_over_error >= 20 "
+    "AND phot_bp_mean_flux_over_error >= 10 "
+    "AND phot_rp_mean_flux_over_error >= 10 "
+    "AND (phot_bp_mean_flux + phot_rp_mean_flux) / phot_g_mean_flux < 1.5 + 0.08 * POWER(bp_rp, 2) "
+    "AND bp_rp >= -1.0 AND bp_rp < 4.5"
+    ") AS t WHERE ix >= 0 AND ix < 220 AND iy >= 0 AND iy < 230 "
+    "GROUP BY ix, iy"
+)
 SED = {'GLEAM-X J0704-37', 'ASKAP J174508.9-505149'}
 B = PHASE / 'generated'
 C = PHASE_C / 'generated'
@@ -47,14 +64,28 @@ def query(sql):
 
 
 def background(rows):
-    assert len(rows) == len({r["random_index"] for r in rows}) == 20000
-    values = [(float(r['bp_rp']), float(r['phot_g_mean_mag']) + 5 * math.log10(
-        float(r['parallax']) - float(r['tentative_parallax_bias'])) - 10) for r in rows]
-    h, x, y = np.histogram2d(*zip(*values), bins=[np.linspace(-1, 4.5, 221), np.linspace(-5, 18, 231)])
-    write('cmd_background_density.csv', [
-        dict(bp_rp_left=x[i], bp_rp_right=x[i+1], M_G_lower=y[j], M_G_upper=y[j+1], count=int(h[i, j]))
-        for i, j in zip(*np.where(h > 0))])
-    dump('background.json', dict(query=BACKGROUND, selected=len(rows), plotted=int(h.sum())))
+    x = np.linspace(-1, 4.5, 221)
+    y = np.linspace(-5, 18, 231)
+    assert len(rows) > 1000
+    parsed = []
+    for r in rows:
+        i = int(float(r['ix']))
+        j = int(float(r['iy']))
+        c = int(float(r['n']))
+        assert 0 <= i < 220 and 0 <= j < 230 and c > 0
+        parsed.append((i, j, c))
+    parsed.sort()
+    out_rows = [
+        dict(bp_rp_left=x[i], bp_rp_right=x[i + 1], M_G_lower=y[j], M_G_upper=y[j + 1], count=c)
+        for i, j, c in parsed
+    ]
+    write('cmd_background_density.csv', out_rows)
+    dump('background.json', dict(
+        query=BACKGROUND,
+        distance_limit_pc=100,
+        bins=len(out_rows),
+        plotted=sum(r['count'] for r in out_rows),
+    ))
 
 
 def refresh(targets):
