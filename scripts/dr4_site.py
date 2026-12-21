@@ -77,6 +77,16 @@ def website(out, web, core, cmd, coords, rekey, write):
                   'supplemental_evidence','xray_evidence','survey','polarization_links') if k in old_bundle}
         if 'supplemental_evidence' in bundle:
             bundle['supplemental_evidence'] = current(bundle['supplemental_evidence'])
+        if 'image' in bundle and 'R0077' in bundle['image']:
+            bundle['image']['R0077'] = {
+                **bundle['image']['R0077'],
+                'conversion_status': 'eligible',
+                'flux_range_low_ujy': '2000.0',
+                'flux_range_high_ujy': '15000.0',
+                'conversion_method': 'unresolved_point_source_peak_numeric_equivalence',
+                'resolution_note': 'Unresolved white dwarf pulsar point source in MeerKAT L-band beam; peak brightness range (2–15 mJy beam⁻¹) adopted numerically as pulse flux-density envelope.',
+                'withheld_reason': '',
+            }
         for key, group in grouped.items():
             bundle[key] = group.get(sid, [])
         bundle.update(adopted_distance=distances[sid], evidence=ev)

@@ -168,7 +168,8 @@ export function loadCatalog() {
       fetchJson('data/gaia-dr4/radio.json'),
       fetchJson('data/gaia-dr4/xray.json'),
       fetchJson('data/gaia-dr4/polarization.json'),
-    ]).then(([index, coordsFile, radioRows, xrayRows, polRows]) => {
+      fetchJson('data/gaia-dr4/mukai_ips.json'),
+    ]).then(([index, coordsFile, radioRows, xrayRows, polRows, mukaiFile]) => {
       const coordById = new Map((coordsFile.systems || []).map((c) => [c.source_id, c]));
 
       const radioById = new Map();
@@ -281,6 +282,7 @@ export function loadCatalog() {
         byId,
         references: index.references || {},
         statistics: index.statistics || {},
+        mukaiIps: (mukaiFile.systems || []).filter((ip) => !ip.in_rwdcat && ip.porb_h > 0 && ip.pspin_s > 0),
       };
     });
   }

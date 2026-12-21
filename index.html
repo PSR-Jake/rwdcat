@@ -235,10 +235,14 @@
                 <option value="pulse">Pulse / burst</option>
               </select>
             </label>
+            <label class="inline-check" id="scatter-sync-polars-wrap">
+              <input type="checkbox" id="scatter-sync-polars">
+              <span>Include synchronous polars (P<sub>spin</sub> = P<sub>orb</sub>)</span>
+            </label>
           </div>
         </div>
         <div class="scatter-stage">
-          <svg id="quick-scatter-svg" class="scatter-svg" viewBox="0 0 820 400" role="img" aria-label="Interactive catalog scatter plot"></svg>
+          <svg id="quick-scatter-svg" class="scatter-svg" viewBox="0 0 960 440" role="img" aria-label="Interactive catalog scatter plot"></svg>
           <div id="scatter-tooltip" class="scatter-tooltip" hidden></div>
         </div>
         <div class="scatter-footer">
@@ -252,8 +256,9 @@
             <span class="legend-group">
               <span>● Established</span>
               <span>○ Inferred/proposed</span>
-              <span>Dashed: sync-inferred</span>
-              <span>← X upper limit · ↓ Y upper limit</span>
+              <span id="legend-sync-item" class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="3.4" fill="currentColor"/><circle r="5.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2,1.6"/></svg> Sync-inferred</span>
+              <span id="legend-mukai-item" class="legend-item"><svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true"><circle r="3.2" fill="var(--muted)" fill-opacity="0.55"/></svg> Mukai confirmed IPs</span>
+              <span id="legend-limit-item" class="legend-item">← X upper limit · ↓ Y upper limit</span>
             </span>
           </div>
           <p id="scatter-summary" class="muted-sm"></p>
@@ -426,18 +431,10 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
         <article class="card" id="data-cite">
           <div class="card-header">
             <h2>Cite RWDCat</h2>
-            <button type="button" class="btn btn-secondary btn-sm copy-code-btn" data-copy-target="bibtex-snippet">Copy BibTeX</button>
           </div>
-          <p class="citation-plain">Zhao, J. (2026). <em>RWDCat: Radio White Dwarf Catalog (v2.0.0-rc.1)</em>. <a href="https://github.com/PSR-Jake/rwdcat" target="_blank" rel="noopener">github.com/PSR-Jake/rwdcat</a>.</p>
-          <pre class="code-block"><code id="bibtex-snippet">@misc{zhao2026rwdcat,
-  author       = {Zhao, Jiaqi},
-  title        = {{RWDCat: Radio White Dwarf Catalog}},
-  version      = {2.0.0-rc.1},
-  year         = {2026},
-  publisher    = {GitHub},
-  howpublished = {\url{https://github.com/PSR-Jake/rwdcat}}
-}</code></pre>
-          <p class="muted-sm">RWDCat is a literature compilation: please also cite the original papers for the measurements and distances you use. Original catalog data are <a href="LICENSE-CC0">CC0 1.0</a>; software is <a href="LICENSE">MIT</a>. <a href="CITATION.cff">CITATION.cff</a> · <a href="LICENSING.md">Source credits</a>.</p>
+          <p>If you find this catalog useful in your work, we would appreciate it if you acknowledge RWDCat and include a link to this website in your paper or publication:</p>
+          <p class="citation-plain"><a href="https://psr-jake.github.io/rwdcat/" target="_blank" rel="noopener">https://psr-jake.github.io/rwdcat/</a></p>
+          <p class="muted-sm">RWDCat is a literature compilation: please make sure to cite the original papers for the measurements and distances you use (and Gaia DR4 where applicable). Original catalog data are <a href="LICENSE-CC0">CC0 1.0</a>; software is <a href="LICENSE">MIT</a>. <a href="LICENSING.md">Source credits</a>.</p>
         </article>
       </div>
 

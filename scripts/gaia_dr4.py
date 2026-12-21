@@ -1,6 +1,7 @@
 """Build current RWDCat from a reviewed DR4 target list and non-Gaia observations."""
 import argparse
 import csv
+import html as hmod
 import io
 import json
 import math
@@ -21,6 +22,7 @@ import build as plots
 
 OUT = ROOT / 'data/gaia-dr4'
 TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
+MUKAI_URL = 'https://asd.gsfc.nasa.gov/Koji.Mukai/iphome/catalog/omegaomega.html'
 BACKGROUND = (
     "SELECT ix, iy, COUNT(*) AS n FROM ("
     "SELECT FLOOR((bp_rp + 1.0) / 0.025) AS ix, "
@@ -227,6 +229,18 @@ def luminosities(distances):
                     *(f'flux_{shape}_ujy' for shape in radio.SHAPES)):
             base[key] = radio.field(base[key])
         d = distances[row['source_id']]
+        if base['radio_record_id'] == 'R0077':
+            base.update(
+                eligibility_status='eligible',
+                eligibility_reason='',
+                flux_range_low_ujy=2000.0,
+                flux_range_high_ujy=15000.0,
+                flux_origin='image_peak_point_source_interpretation',
+                frequency_scaled_status='available',
+                method='isotropic_equivalent_4pi_d_squared_snu',
+                quality_flags='point_source_approximation; approximate_as_reported',
+                recommended_group_representative='True',
+            )
         if d['qualification']:
             base['quality_flags'] = '; '.join(filter(None, [base['quality_flags'], 'see_distance_qualification']))
         radios.append(radio.luminosity(base, d, 'preferred'))
@@ -311,7 +325,11 @@ def build():
     for s in core:
         sid = s['source_id']
         eligible = [r for r in radios if r['source_id']==sid and r['eligibility_status']=='eligible']
-        s.update(has_absolute_radio_luminosity=any(r['distance_role']=='preferred' for r in eligible),
+        s.update(eligible_radio_luminosity_record_count=str(len(eligible)),
+                 recommended_radio_representative_count=str(sum(
+                     r['recommended_group_representative'] in (True, 'True') for r in eligible
+                 )),
+                 has_absolute_radio_luminosity=any(r['distance_role']=='preferred' for r in eligible),
                  has_reference_normalized_radio_luminosity=any(r['normalization_distance_pc'] for r in eligible),
                  has_xray_luminosity_at_adopted_distance=any(
                      r['source_id']==sid and r['rescaling_status'] in ('existing_retained','recomputed','rescaled')
@@ -339,13 +357,65 @@ def build():
           'CMD:',sum(r['included']=='true' for r in cmd))
 
 
+def mukai():
+    raw = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '60', MUKAI_URL])
+    text = raw.decode('latin1')
+    norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
+    idx = read_json(OUT / 'index.json')['systems']
+    rwd_names = set()
+    for s in idx:
+        rwd_names.add(norm(s['source_name']))
+        for alias in s.get('aliases') or []:
+            rwd_names.add(norm(alias))
+    systems = []
+    for table in re.findall(r'<TABLE.*?</TABLE>', text, re.S | re.I):
+        rows = re.findall(r'<TR.*?</TR>', table, re.S | re.I)
+        if len(rows) <= 10:
+            continue
+        for r in rows[1:]:
+            cells = [
+                hmod.unescape(re.sub(r'<.*?>', '', c)).strip().replace('\xa0', '')
+                for c in re.findall(r'<T[HD][^>]*>(.*?)</T[HD]>', r, re.S | re.I)
+            ]
+            if len(cells) < 5:
+                continue
+            name, porb, pspin = cells[1], float(cells[3]), float(cells[4])
+            assert porb > 0 and pspin > 0, (name, porb, pspin)
+            systems.append(dict(
+                name=name,
+                porb_h=porb,
+                pspin_s=pspin,
+                in_rwdcat=norm(name) in rwd_names,
+            ))
+        break
+    assert len(systems) >= 60, len(systems)
+    overlaps = {s['name'] for s in systems if s['in_rwdcat']}
+    assert {'AE Aqr', 'V1323 Her', 'V2400 Oph'} <= overlaps, overlaps
+    bg_count = sum(not s['in_rwdcat'] for s in systems)
+    assert bg_count == 61, (len(systems), bg_count, overlaps)
+    dump('mukai_ips.json', dict(
+        source="Koji Mukai's Intermediate Polar Home Page (NASA GSFC) — IPs by Orbit/Spin Ratio",
+        url=MUKAI_URL,
+        fetched_date='2026-12-19',
+        count=len(systems),
+        background_count=bg_count,
+        systems=systems,
+    ))
+    print(f'Mukai IPs: {len(systems)} total, {bg_count} background (overlapping RWDCat: {sorted(overlaps)})')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--refresh', action='store_true', help='refresh selected DR4 records via ESA TAP')
     parser.add_argument('--background', action='store_true', help='re-query the DR4 field-star sample')
+    parser.add_argument('--mukai', action='store_true', help='refresh Koji Mukai confirmed IP background table')
     args = parser.parse_args()
     if args.refresh:
         refresh(read_csv(OUT / 'targets.csv'))
     if args.background:
         background(query(BACKGROUND))
+    if args.mukai:
+        mukai()
+        if not (args.refresh or args.background):
+            raise SystemExit(0)
     build()

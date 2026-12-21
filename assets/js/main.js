@@ -649,6 +649,7 @@ async function init() {
 
     figures = createFiguresController({
       systems: catalog.systems,
+      mukaiIps: catalog.mukaiIps,
       onCopy: copyText,
       onSelectSource: (id) => openSourceById(id),
     });
