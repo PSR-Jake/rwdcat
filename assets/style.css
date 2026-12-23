@@ -1632,3 +1632,13 @@ tr:hover .copy-mini, .copy-mini:focus-visible { opacity: 1; }
 }
 .record-target { outline: 2px solid currentColor; outline-offset: -2px; }
 #download-radio, #download-xray, #tables-heading { scroll-margin-top: 5rem; }
+
+.source-drawer .xray-table { min-width: 34rem; table-layout: fixed; }
+.xray-table th:first-child { width: 28%; }
+.xray-table th:nth-child(2) { width: 21%; }
+.xray-table th:last-child { width: 19%; }
+.xray-table td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.xray-adopted { border-top: 1px solid var(--line); margin-top: .4rem; padding-top: .35rem; }
+.xray-details { margin-top: .25rem; font-size: .72rem; }
+.xray-details summary { color: var(--muted); cursor: pointer; }
+.xray-details div { margin-top: .3rem; }

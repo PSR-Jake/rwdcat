@@ -34,7 +34,7 @@ The sample is literature-selected and observing coverage varies, so the catalog 
 
 | Resource | Links |
 | --- | --- |
-| Core tables | [Master systems CSV](data/gaia-dr4/systems.csv) · [Radio luminosities CSV](data/gaia-dr4/radio_luminosities.csv) · [Polarization CSV](data/gaia-dr4/polarization_measurements.csv) · [X-ray luminosities CSV](data/gaia-dr4/xray_luminosities.csv) |
+| Core tables | [Master systems CSV](data/gaia-dr4/systems.csv) · [Radio luminosities CSV](data/gaia-dr4/radio_luminosities.csv) · [Polarization CSV](data/gaia-dr4/polarization_measurements.csv) · [X-ray fluxes CSV](data/gaia-dr4/xray_fluxes.csv) · [X-ray audit](docs/XRAY_AUDIT.md) · [X-ray luminosities CSV](data/gaia-dr4/xray_luminosities.csv) |
 | Methods | [Gaia DR4 selections and inference](docs/GAIA_DR4.md) · [User guide](docs/USER_GUIDE.md) · [Distances](data/gaia-dr4/adopted_distances.csv) · [CMD](figures/gaia-dr4/cmd.pdf) |
 | Development | [Project guide](PROJECT_GUIDE.md) · [Reproduce & validate](docs/GAIA_DR4.md#reproduction) · [Version history](docs/RELEASE_NOTES.md) |
 

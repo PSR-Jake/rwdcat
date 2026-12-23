@@ -284,6 +284,96 @@ def luminosities(distances):
             row[key] = 4 * math.pi * (row[distance_key] * radio.PC_CM)**2 * float(flux['value_numeric'])
         for side in ('minus','plus'):
             row[f'flux_only_error_{side}_erg_s'] = row['at_adopted_value_erg_s'] * float(flux['error_'+side]) / float(flux['value_numeric'])
+    # Append audited reference-normalized X-ray records for distance-less LPTs.
+    template = dict.fromkeys(xrays[0], '')
+    gpm_old_sid = next(k for k, v in distances.items() if v['source_name'] == 'GPM J071507-114153')
+    askap1448_old_sid = next(k for k, v in distances.items() if v['source_name'] == 'ASKAP J144834-685644')
+    xrays.append({
+        **template,
+        'source_id': gpm_old_sid,
+        'measurement_id': 'M07338',
+        'parameter': 'xray_luminosity_upper_limit_0p5_10',
+        'component': 'system',
+        'original_value': '4.6e31',
+        'original_unit': 'erg s-1',
+        'original_upper_bound': '4.6e31',
+        'original_limit_type': 'upper',
+        'original_text': 'L_X < 4.6e31 (d / 3.6 kpc)^2 erg s-1',
+        'uncertainty_convention': '90% confidence level upper limit',
+        'reference_keys': 'McSweeney+26_GPMJ0715',
+        'evidence_location': 'Main text (p. 4) and Methods (X-ray observations, p. 7)',
+        'original_method': 'Einstein Probe FXT (merged FXTA + FXTB across three observations totaling ~9.5 ks); absorbed power law NH = 7e21 cm-2, Gamma = 1.5',
+        'original_assumption': 'Unabsorbed 0.5-10 keV flux upper limit < 3.2e-14 erg cm-2 s-1 (90% CL) evaluated at YMW16 DM distance 3.6 kpc',
+        'original_epoch_or_state': '2025-04-17, 2025-04-20, 2025-04-27 (Einstein Probe FXT, ~9.5 ks merged)',
+        'time_original_text': '2025-04-17 to 2025-04-27',
+        'record_kind': 'luminosity',
+        'availability': 'available',
+        'original_representation': 'linear',
+        'unit': 'erg s-1',
+        'limit_value': 4.6e31,
+        'censoring': 'upper_limit',
+        'uncertainty_representation': 'upper_limit',
+        'uncertainty_basis': '90% confidence level',
+        'confidence_percent': '90',
+        'energy_type': 'band',
+        'energy_low_kev': '0.5',
+        'energy_high_kev': '10',
+        'spectral_model': 'absorbed power law',
+        'absorption_convention': 'unabsorbed',
+        'distance_role': 'reference_normalization_only',
+        'published_distance_pc': '3600',
+        'normalization_distance_pc': '3600',
+        'normalization_exponent': '2',
+        'normalization_limit_value': 4.6e31,
+        'derivation_route': 'published_flux_limit_at_ymw16_distance',
+        'input_flux_measurement_id': 'M07337',
+        'review_note': 'Einstein Probe FXT non-detection (90% CL); luminosity evaluated at YMW16 DM distance 3.6 kpc (consistent with optical 3.4 +/- 1.2 kpc).',
+        'product_id': 'XRAY:M07338',
+        'observation_group_id': 'XOBS:GPMJ0715/McSweeney+26/2025-04-EP-FXT',
+        'rescaling_status': 'withheld',
+        'withheld_reason': 'no_adopted_distance',
+        'related_flux_measurement_id': 'M07337',
+        'uncertainty_status': 'not_evaluated',
+    })
+    xrays.append({
+        **template,
+        'source_id': askap1448_old_sid,
+        'measurement_id': 'mo26-xray-1kpc',
+        'parameter': 'xray_luminosity_at_1kpc',
+        'component': 'system',
+        'original_value': '3e30',
+        'original_unit': 'erg s-1',
+        'original_text': 'L_X ≈ 3e30 (d / 1 kpc)^2 erg s-1',
+        'uncertainty_convention': 'Approximate isotropic-equivalent luminosity from XMM-Newton EPIC-pn Table 4 unabsorbed model fluxes',
+        'reference_keys': 'Mo+26_ASKAPJ1448;Anumarlapudi+25',
+        'evidence_location': 'Mo+26 §4.1; Anumarlapudi+25 Table 4',
+        'original_method': 'XMM-Newton EPIC-pn (ObsID 0953011101, 9.7 ks net exposure); unabsorbed spectral model fluxes scaled to fiducial 1 kpc',
+        'original_assumption': 'Isotropic emission at fiducial distance d = 1 kpc; Table 4 flux integration band unspecified (0.2-12 keV EPIC-pn detection)',
+        'original_epoch_or_state': '2024-07-31 (XMM-Newton EPIC-pn, ObsID 0953011101)',
+        'time_original_text': '2024-07-31',
+        'time_iso': '2024-07-31',
+        'record_kind': 'luminosity',
+        'availability': 'available',
+        'original_representation': 'linear',
+        'unit': 'erg s-1',
+        'value': 3e30,
+        'censoring': 'none',
+        'approximate': 'true',
+        'energy_type': 'unspecified',
+        'absorption_convention': 'unabsorbed',
+        'distance_role': 'reference_normalization_only',
+        'published_distance_pc': '1000',
+        'normalization_distance_pc': '1000',
+        'normalization_exponent': '2',
+        'normalization_value': 3e30,
+        'derivation_route': 'published_reference_normalization',
+        'review_note': 'Published 1 kpc reference normalization from XMM-Newton unabsorbed model fluxes; source has no Gaia parallax.',
+        'product_id': 'XRAY:mo26-xray-1kpc',
+        'observation_group_id': 'XOBS:ASKAPJ1448/Mo+26/2024-07-31-XMM',
+        'rescaling_status': 'withheld',
+        'withheld_reason': 'no_adopted_distance',
+        'uncertainty_status': 'not_evaluated',
+    })
     direct = [direct_route(r) for r in xray.direct_flux_routes(xrays, ledger, distances)]
     return radios, xrays, direct
 
@@ -330,22 +420,22 @@ def build():
                      r['recommended_group_representative'] in (True, 'True') for r in eligible
                  )),
                  has_absolute_radio_luminosity=any(r['distance_role']=='preferred' for r in eligible),
-                 has_reference_normalized_radio_luminosity=any(r['normalization_distance_pc'] for r in eligible),
-                 has_xray_luminosity_at_adopted_distance=any(
-                     r['source_id']==sid and r['rescaling_status'] in ('existing_retained','recomputed','rescaled')
-                     for r in xrays))
+                 has_reference_normalized_radio_luminosity=any(r['normalization_distance_pc'] for r in eligible))
     write('adopted_distances.csv',list(distances.values()))
     write('table_coordinates.csv',coords)
     write('sky_plot_input.csv',sky)
     write('cmd_plot_input.csv',cmd)
     write('radio_luminosities.csv',radios)
     write('radio_analysis_sample.csv',[r for r in radios if r['recommended_group_representative']=='True'])
-    write('xray_luminosities.csv',xrays)
     write('xray_direct_flux_view.csv',direct)
     write('polarization_measurements.csv',pol)
-    write('askap_j1448_xray_measurements.csv',rekey(read_csv(WEB / 'askap_j1448_xray_measurements.csv')))
+    askap_xray = rekey(read_csv(WEB / 'askap_j1448_xray_measurements.csv'))
+    for row in askap_xray:
+        if row['measurement_id'] == 'mo26-xray-1kpc':
+            row['evidence_location'] = 'Published discussion at 1 kpc (doi:10.1093/mnras/stag2088)'
+    write('askap_j1448_xray_measurements.csv', askap_xray)
     from dr4_site import website
-    website(OUT, WEB, core, cmd, coords, rekey, write)
+    website(OUT, WEB, core, cmd, coords, rekey, write, xrays)
     write('systems.csv',core)
     # Stable export metadata for repeated builds from the same release inputs.
     os.environ.setdefault('SOURCE_DATE_EPOCH', '1797033600')

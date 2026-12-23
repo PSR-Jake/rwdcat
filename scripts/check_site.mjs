@@ -101,7 +101,7 @@ console.log(`PASS: coords, cone search, formatting, 59 source bundles, CSV expor
 
 // Exercise the same normalized records used by the source drawer.
 const {
-  renderRadioTable, formatXrayLum, renderXrayTable, renderPolTable,
+  renderRadioTable, formatXrayLum, renderXrayTable, selectKeyXrayRecords, renderPolTable,
   shouldDefaultShowAllRadio, formatCoordsBar, groupReferences,
 } = await import('../assets/js/drawer.js');
 const { summarizeRadio } = await import('../assets/js/data.js');
@@ -303,6 +303,31 @@ try {
   assert.ok(point.xUL && !point.yUL);
   const contPoint = PRESETS['lrad-lx'].getPoint(ilt, 'continuum');
   assert.equal(contPoint, null, 'ILT only has pulse radio rows, so continuum filter should return null');
+
+  const gpmSys = catalog.systems.find(sys => sys.source_name === 'GPM J071507-114153');
+  assert.equal(gpmSys.hasXray, true);
+  assert.equal(gpmSys.distancePc, null);
+  const gpmXrayHtml = renderXrayTable(byToken.get(gpmSys.token).xray, {}, {});
+  assert.match(gpmXrayHtml, /4\.6 × 10<sup>31<\/sup>/);
+  assert.match(gpmXrayHtml, /3,600 pc \(published\)/);
+  assert.match(gpmXrayHtml, /0\.5–10 keV/);
+  assert.match(gpmXrayHtml, /2025-04-17–27 \(Einstein Probe FXT\)/);
+  assert.match(gpmXrayHtml, /Absorbed power law/);
+
+  // Standardized X-ray table across all sources (unified columns, clean bands, key-row grouping)
+  const j1448XrayHtml = renderXrayTable(byToken.get(j1448Sys.token).xray, {}, {});
+  assert.match(j1448XrayHtml, /<th>L_X \(erg s⁻¹\)<\/th><th>Band<\/th><th>Epoch \/ State<\/th><th>Ref<\/th>/);
+  assert.match(j1448XrayHtml, /≈ 3 × 10<sup>30<\/sup>/);
+  assert.match(j1448XrayHtml, /2024-07-31 \(XMM-Newton\)/);
+  assert.match(j1448XrayHtml, /Unabsorbed/);
+  const gleamKeyXray = selectKeyXrayRecords(byToken.get(gleamSys.token).xray, 'M04491');
+  assert.equal(gleamKeyXray.length, 3, 'GLEAM-X 8 X-ray rows should collapse to 3 key observation groups by default');
+  assert.ok(gleamKeyXray.some((r) => r.measurement_id === 'M04491'));
+  const ssCygSys = catalog.systems.find((s) => s.source_name === 'SS Cyg');
+  const ssCygXrayHtml = renderXrayTable(byToken.get(ssCygSys.token).xray, {}, {});
+  assert.match(ssCygXrayHtml, /2–10 keV/);
+  assert.match(ssCygXrayHtml, /2024 May quiescence/);
+  assert.match(ssCygXrayHtml, /2024 June outburst/);
 } finally {
   globalThis.fetch = nativeFetch;
 }

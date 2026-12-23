@@ -123,7 +123,7 @@ function summarizeXray(records) {
   let repLx = null;
   let representative = null;
   let repLxIsUL = false;
-  const available = records.filter((r) => r.availability !== 'unavailable');
+  const available = records.filter((r) => r.availability !== 'unavailable' && r.alternative_evaluation !== 'true');
 
   const uncensored = available.filter((r) => r.censoring === 'none' && numOrNull(r.at_adopted_value_erg_s) !== null);
   if (uncensored.length) {

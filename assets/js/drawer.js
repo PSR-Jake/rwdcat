@@ -71,29 +71,37 @@ function pubSubLabel(r) {
   return dist;
 }
 
-export function formatXrayLum(r) {
+export function formatXrayLum(r, digits = 2) {
+  const fmt = (value) => formatSci(value, digits);
   if (r.availability === 'unavailable') return 'Unavailable';
-  const prefix = r.censoring === 'upper_limit' ? '&lt; ' : r.censoring === 'lower_limit' ? '&gt; ' : '';
-  if (present(r.at_adopted_value_erg_s)) return `${prefix}${formatSci(r.at_adopted_value_erg_s)}`;
-  if (present(r.at_adopted_limit_erg_s)) return `&lt; ${formatSci(r.at_adopted_limit_erg_s)}`;
+  const approx = String(r.approximate || '').toLowerCase() === 'true';
+  const prefix = r.censoring === 'upper_limit'
+    ? '&lt; '
+    : r.censoring === 'lower_limit'
+      ? '&gt; '
+      : approx
+        ? '≈ '
+        : '';
+  if (present(r.at_adopted_value_erg_s)) return `${prefix}${fmt(r.at_adopted_value_erg_s)}`;
+  if (present(r.at_adopted_limit_erg_s)) return `&lt; ${fmt(r.at_adopted_limit_erg_s)}`;
   if (present(r.at_adopted_range_low_erg_s) && present(r.at_adopted_range_high_erg_s)) {
-    return `${formatSci(r.at_adopted_range_low_erg_s)}–${formatSci(r.at_adopted_range_high_erg_s)}`;
+    return `${fmt(r.at_adopted_range_low_erg_s)}–${fmt(r.at_adopted_range_high_erg_s)}`;
   }
   if (present(r.at_adopted_model_limit_low_erg_s) || present(r.at_adopted_model_limit_high_erg_s)) {
     return [r.at_adopted_model_limit_low_erg_s, r.at_adopted_model_limit_high_erg_s]
       .filter(present)
-      .map((v) => `&lt; ${formatSci(v)}`)
+      .map((v) => `&lt; ${fmt(v)}`)
       .join(' / ');
   }
   const sub = pubSubLabel(r);
   if (present(r.value)) {
-    return `${prefix}${formatSci(r.value)}<span class="sub-val">${esc(sub)}</span>`;
+    return `${prefix}${fmt(r.value)}<span class="sub-val">${esc(sub)}</span>`;
   }
   if (present(r.limit_value)) {
-    return `&lt; ${formatSci(r.limit_value)}<span class="sub-val">${esc(sub)}</span>`;
+    return `&lt; ${fmt(r.limit_value)}<span class="sub-val">${esc(sub)}</span>`;
   }
   if (present(r.range_low) && present(r.range_high)) {
-    return `${formatSci(r.range_low)}–${formatSci(r.range_high)}<span class="sub-val">${esc(sub)}</span>`;
+    return `${fmt(r.range_low)}–${fmt(r.range_high)}<span class="sub-val">${esc(sub)}</span>`;
   }
   if (present(r.original_value)) {
     const unit = present(r.original_unit) ? ` ${esc(formatUnit(r.original_unit))}` : '';
@@ -359,26 +367,161 @@ export function renderPolTable(records, refLinks, globalRefs, record) {
   </table></div>${extra}`;
 }
 
-export function renderXrayTable(records, refLinks, globalRefs, record) {
-  const valid = records.filter((r) => r.availability !== 'unavailable' || record === `science-xray-${r.measurement_id}`);
+function formatBandEdge(v) {
+  const n = numOrNull(v);
+  return n === null ? String(v) : String(Number(n.toPrecision(3)));
+}
+
+function formatXrayBand(r) {
+  const main = present(r.energy_low_kev) && present(r.energy_high_kev)
+    ? `${formatBandEdge(r.energy_low_kev)}–${formatBandEdge(r.energy_high_kev)} keV`
+    : r.energy_type === 'bolometric'
+      ? 'Bolometric'
+      : 'Band unspecified';
+  const abs = r.absorption_convention === 'unabsorbed'
+    ? 'Unabsorbed'
+    : r.absorption_convention === 'absorbed_observed'
+      ? 'Absorbed'
+      : 'Absorption unspecified';
+  return `${esc(main)}${abs ? `<span class="sub-val">${esc(abs)}</span>` : ''}`;
+}
+
+function formatXrayEpoch(r) {
+  let raw = (r.original_epoch_or_state || r.time_iso || r.emission_state || '').trim();
+  if (!raw) return '';
+  raw = raw
+    .replace(/^2025-04-17,\s*2025-04-20,\s*2025-04-27\s*\(Einstein Probe FXT[^)]*\)$/i, '2025-04-17–27 (Einstein Probe FXT)')
+    .replace(/^(\d{4}-\d{2}-\d{2})\s*\(XMM-Newton[^)]*\)$/i, '$1 (XMM-Newton)')
+    .replace(/^XMM-Newton observation starting (\d{4}-\d{2}-\d{2})(?:;.*)?$/i, '$1 (XMM-Newton)')
+    .replace(/^XMM ObsID \S+;\s*(\d{4}-\d{2}-\d{2})$/i, '$1 (XMM-Newton)')
+    .replace(/^XMM-Newton (\d{4}-\d{2}-\d{2}(?:\/\d{2})?),?\s*(.+)$/i, '$1, $2 (XMM-Newton)')
+    .replace(/^XMM-Newton (.+)$/i, '$1 (XMM-Newton)')
+    .replace(/^Rana et al\. observation set;\s*(?:[\d.–-]+\s*keV\s*)?average$/i, 'Observation average')
+    .replace(/^(\d{4}-\d{2}-\d{2});\s*optical outburst onset\/X-ray quiescence$/i, '$1 (X-ray quiescence)')
+    .replace(/^combined$/i, 'Combined epochs')
+    .replace(/^sequence (\d+)$/i, 'Sequence $1');
+  return raw.length > 44 ? `${raw.slice(0, 43)}…` : raw;
+}
+
+function formatXrayContext(r) {
+  const epoch = formatXrayEpoch(r);
+  const model = formatSpectralModel(r.spectral_model);
+  if (epoch && model) return `${esc(epoch)}<span class="sub-val">${esc(model)}</span>`;
+  if (epoch) return esc(epoch);
+  if (model) return esc(model);
+  return '—';
+}
+
+export function selectKeyXrayRecords(records, preferredId = null) {
+  if (records.length <= 4) return records;
+  const groups = new Map();
+  for (const r of records) {
+    const key = present(r.observation_group_id) ? r.observation_group_id : r.measurement_id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  if (groups.size >= records.length) return records;
+  const picks = [];
+  for (const grp of groups.values()) {
+    const pick =
+      grp.find((r) => preferredId && r.measurement_id === preferredId) ||
+      grp.find((r) => present(r.at_adopted_value_erg_s)) ||
+      [...grp]
+        .filter((r) => present(r.at_adopted_limit_erg_s))
+        .sort((a, b) => Number(a.at_adopted_limit_erg_s) - Number(b.at_adopted_limit_erg_s))[0] ||
+      grp.find((r) => present(r.at_adopted_range_low_erg_s) || present(r.at_adopted_model_limit_low_erg_s)) ||
+      grp[0];
+    picks.push(pick);
+  }
+  return picks;
+}
+
+function xrayErrors(minus, plus) {
+  if (!present(minus) && !present(plus)) return '';
+  const fmt = (v) => formatSci(v, 4);
+  const error = present(minus) && Number(minus) === Number(plus)
+    ? `± ${fmt(minus)}`
+    : [present(plus) && `+${fmt(plus)}`, present(minus) && `−${fmt(minus)}`].filter(Boolean).join(' / ');
+  return `<span class="sub-val">${error}</span>`;
+}
+
+function xrayRefs(r, links, refs) {
+  return splitList(r.reference_key || r.reference_keys)
+    .map((key) => renderRefLink(key, links, refs)).join('<br>');
+}
+
+function xrayNotes(r) {
+  const text = [r.component, r.withheld_reason, r.input_flux_measurement_id, r.native_field, r.location || r.evidence_location, r.method || r.original_method,
+    r.assumption || r.original_assumption, r.uncertainty_convention, r.original_epoch_or_state || r.epoch_or_state]
+    .filter(Boolean).map((line) => `<div>${esc(line)}</div>`).join('');
+  return `<details class="xray-details"><summary>${esc(r.measurement_id)}</summary>${text}</details>`;
+}
+
+export function renderXrayFlux(records, links, refs) {
+  if (!records.length) return '<p class="muted-sm">No numerical X-ray flux recorded.</p>';
+  const rows = records.map((r) => {
+    const fmt = (v) => formatSci(v, 6);
+    const value = r.kind === 'upper_limit' ? `&lt; ${fmt(r.upper)}`
+      : r.kind === 'range' ? `${fmt(r.lower)}–${fmt(r.upper)}`
+        : `${r.check === 'approximation' ? '≈ ' : ''}${fmt(r.value)}`;
+    const band = /^<?[\d.]+(-[\d.]+)?$/.test(r.band) ? r.band.replace('-', '–') + ' keV' : r.band;
+    const absorption = r.absorption === 'unknown' ? 'Absorption unspecified' : prettyLabel(r.absorption);
+    return `<tr id="science-flux-${esc(r.measurement_id)}" tabindex="-1">
+      <td>${value}${xrayErrors(r.error_minus, r.error_plus)}
+        <span class="sub-val">${esc(r.uncertainty_convention)}</span></td>
+      <td>${esc(band)}<span class="sub-val">${esc(absorption)}</span></td>
+      <td>${esc(r.instrument)}<span class="sub-val">${esc(r.epoch_or_state || 'Epoch unspecified')}</span>
+        <span class="sub-val">${esc([r.note, r.method].filter(Boolean).join(' '))}</span>${xrayNotes(r)}</td>
+      <td>${xrayRefs(r, links, refs)}</td></tr>`;
+  }).join('');
+  return `<div class="mini-table-wrap"><table class="mini-table xray-table">
+    <thead><tr><th>F_X (erg cm⁻² s⁻¹)</th><th>Band</th><th>Instrument / State</th><th>Ref</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function luminosityValues(r) {
+  const derived = r.check === 'derived';
+  const hasAdopted = Object.keys(r).some((k) => k.startsWith('at_adopted_') && present(r[k]));
+  const parts = [];
+  if (!derived) {
+    const published = { ...r, published_distance_pc: r.published_distance_pc || r.normalization_distance_pc,
+      value: r.value || r.normalization_value, limit_value: r.limit_value || r.normalization_limit_value };
+    for (const k of Object.keys(published)) if (k.startsWith('at_adopted_')) delete published[k];
+    if (present(r.normalization_limit_low)) {
+      parts.push(`&lt; ${formatSci(r.normalization_limit_low)} / &lt; ${formatSci(r.normalization_limit_high)}
+        <span class="sub-val">${esc(pubSubLabel(published))} · BB / PL</span>`);
+    } else {
+      parts.push(formatXrayLum(published, 5));
+    }
+    parts.push(xrayErrors(r.error_minus, r.error_plus));
+  }
+  if (hasAdopted) {
+    const basis = r.distance_basis === 'geometric_posterior' ? 'Gaia DR4' : 'adopted SED';
+    const method = r.rescaling_status === 'rescaled' ? 'd² scaling' : '4πd²F';
+    parts.push(`<div class="xray-adopted">${formatXrayLum(r, 4)}
+      <span class="sub-val">${method} · ${basis} · ${esc(formatCompactNumber(r.preferred_distance_pc))} pc</span></div>`);
+    if (derived) parts.push(xrayErrors(r.error_minus, r.error_plus));
+    if (present(r.flux_only_error_minus_erg_s)) parts.push('Flux only', xrayErrors(r.flux_only_error_minus_erg_s, r.flux_only_error_plus_erg_s));
+  }
+  return parts.join('') + (r.uncertainty_convention ? `<span class="sub-val">${esc(r.uncertainty_convention)}</span>` : '');
+}
+
+export function renderXrayTable(records, refLinks, globalRefs, record = null, { showAll = true, preferredId = null } = {}) {
+  const valid = records.filter((r) => r.availability !== 'unavailable');
   if (!valid.length) return '<p class="muted-sm">No X-ray luminosity records available.</p>';
-  const rows = valid.map((r) => {
-    const band = present(r.energy_low_kev) && present(r.energy_high_kev)
-      ? `${formatCompactNumber(r.energy_low_kev)}–${formatCompactNumber(r.energy_high_kev)} keV`
-      : prettyLabel(r.energy_type);
-    const refKey = splitList(r.reference_keys)[0];
-    const model = [formatSpectralModel(r.spectral_model), prettyLabel(r.absorption_convention)]
-      .filter((x) => x && x !== 'Unknown' && x !== '—')
-      .join(' · ') || '—';
+  const keyRows = selectKeyXrayRecords(valid, preferredId);
+  const shown = showAll || keyRows.length === valid.length ? valid : keyRows;
+  const rows = shown.map((r) => {
     return `<tr id="science-xray-${esc(r.measurement_id)}" tabindex="-1">
-      <td class="mono">${formatXrayLum(r)}</td>
-      <td class="mono">${esc(band)}</td>
-      <td>${esc(model)}</td>
-      <td>${renderRefLink(refKey, refLinks, globalRefs)}</td>
+      <td>${luminosityValues(r)}</td>
+      <td>${formatXrayBand(r)}<span class="sub-val">${esc(r.instrument)}</span></td>
+      <td>${formatXrayContext(r)}
+        <span class="sub-val">${esc(r.review_note || r.original_method)}</span>${xrayNotes(r)}</td>
+      <td>${xrayRefs(r, refLinks, globalRefs)}</td>
     </tr>`;
   }).join('');
-  return `<div class="mini-table-wrap"><table class="mini-table">
-    <thead><tr><th>L_X (erg s⁻¹)</th><th>Band</th><th>Model / Abs.</th><th>Ref</th></tr></thead>
+  return `<div class="mini-table-wrap"><table class="mini-table xray-table">
+    <thead><tr><th>L_X (erg s⁻¹)</th><th>Band</th><th>Epoch / State</th><th>Ref</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -464,12 +607,12 @@ export function groupReferences(refs, refLinks, globalRefs) {
   return groups;
 }
 
-function renderXrayEvidence(records, refLinks, globalRefs) {
+function renderXrayEvidenceDetails(records, refLinks, globalRefs) {
   const rows = records.map(r => {
     const errors = !present(r.error_minus) || !present(r.error_plus) ? ''
       : r.error_minus === r.error_plus ? ` ± ${formatSci(r.error_plus)}`
         : ` <span>+${formatSci(r.error_plus)} / −${formatSci(r.error_minus)}</span>`;
-    return `<tr id="science-xray-${esc(r.measurement_id)}" tabindex="-1">
+    return `<tr>
       <td>${esc(r.quantity)}<span class="sub-val">${esc(r.instrument)} · ${esc(r.epoch)}</span></td>
       <td class="mono">${r.normalization_distance_pc ? '≈ ' : ''}${formatSci(r.value)}${errors}<span class="sub-val">${esc(r.unit)}</span></td>
       <td>${esc(r.energy_band)}</td>
@@ -477,11 +620,13 @@ function renderXrayEvidence(records, refLinks, globalRefs) {
       <td>${renderRefLink(r.reference_key, refLinks, globalRefs)}<span class="sub-val">${esc(r.evidence_location)}</span></td>
     </tr>`;
   }).join('');
-  return `<p class="muted-sm">The XMM-Newton model fluxes fit one spectrum. The paper does not specify their integration band. The 1 kpc luminosity is a published normalization.</p>
+  return `<details class="compact-details"><summary>X-ray count rates (${records.length} entries)</summary>
+    <p class="muted-sm" style="margin:.4rem 0">Published count rates, separate from model fluxes.</p>
     <div class="mini-table-wrap"><table class="mini-table">
       <thead><tr><th>Measurement</th><th>Value</th><th>Band</th><th>Context</th><th>Ref</th></tr></thead>
       <tbody>${rows}</tbody>
-    </table></div>`;
+    </table></div>
+  </details>`;
 }
 
 export function createDrawer({ globalRefs, onCopy, onClose }) {
@@ -551,7 +696,8 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
       const hasExtraRadio = consCount > 0 && consCount < radioRecords.length;
       const polRecords = science.polarization || [];
       const xrayRecords = science.xray || [];
-      const xrayEvidence = science.xray_evidence || [];
+      const xrayFlux = science.xray_flux || [];
+      const xrayEvidence = (science.xray_evidence || []).filter((r) => r.quantity === 'Count rate');
       const refs = evidence.references || [];
       const publicationCorrections = science.publication_corrections || [];
       const superseded = new Set(publicationCorrections.flatMap(correction =>
@@ -611,14 +757,13 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         ? `<details class="compact-details"><summary>Raw measurement ledger (${measurements.length} entries)</summary>
             <div class="mini-table-wrap" style="margin-top:.5rem"><table class="mini-table">
               <thead><tr><th>ID</th><th>Parameter</th><th>Value</th><th>Ref</th></tr></thead>
-              <tbody>${measurements.slice(0, 40).map((m) => `<tr>
+              <tbody>${measurements.map((m) => `<tr>
                 <td class="mono">${esc(m.measurement_id)}</td>
                 <td>${esc(m.parameter)}</td>
-                <td class="mono">${esc(m.value_numeric || m.value_text || '—')} ${esc(m.unit || '')}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
+                <td class="mono">${esc(m.limit_type === 'range' ? `${m.lower_bound}–${m.upper_bound}` : m.upper_bound && /upper/i.test(m.limit_type) ? `< ${m.upper_bound}` : m.value_numeric || m.value_text || '—')} ${esc(m.unit || '')}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
                 <td>${renderRefLink(m.reference_key, refLinks, globalRefs)}</td>
               </tr>`).join('')}</tbody>
             </table></div>
-            ${measurements.length > 40 ? `<p class="muted-sm">Showing first 40 of ${measurements.length}. Download the source JSON below for the full ledger.</p>` : ''}
           </details>`
         : '';
 
@@ -626,6 +771,15 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
       const radioToggleLabel = (all) => (all
         ? `Show ${consCount} conservative record${consCount === 1 ? '' : 's'}`
         : `Show all ${radioRecords.length} records (showing ${consCount} conservative)`);
+
+      const preferredXrayId = sys.xraySummary?.representative?.id || sys.xraySummary?.refRepresentative?.id || null;
+      const availXrayRecords = xrayRecords.filter((r) => r.availability !== 'unavailable');
+      const keyXrayRecords = selectKeyXrayRecords(availXrayRecords, preferredXrayId);
+      const hasExtraXray = keyXrayRecords.length > 0 && keyXrayRecords.length < availXrayRecords.length;
+      let showingAllXray = !hasExtraXray;
+      const xrayToggleLabel = (all) => (all
+        ? `Show ${keyXrayRecords.length} key record${keyXrayRecords.length === 1 ? '' : 's'}`
+        : `Show all ${availXrayRecords.length} records (showing ${keyXrayRecords.length} key)`);
 
       bodyEl.innerHTML = `
         ${aliases.length ? `<p class="aliases-line"><strong>Also known as:</strong> ${esc(aliases.join(' · '))}</p>` : ''}
@@ -645,9 +799,19 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         </section>
 
         <section class="drawer-section">
-          <h3>X-ray Measurements (${xrayRecords.filter((r) => r.availability !== 'unavailable').length + xrayEvidence.length})</h3>
-          ${xrayEvidence.length ? renderXrayEvidence(xrayEvidence, refLinks, globalRefs) : ''}
-          ${xrayEvidence.length && !xrayRecords.length ? '' : renderXrayTable(xrayRecords, refLinks, globalRefs, record)}
+          <h3>X-ray Fluxes (${xrayFlux.length})</h3>
+          ${xrayFlux.length ? '<p class="muted-sm">Rows can share observations. Select a measurement ID for methods and source details.</p>' : ''}
+          <div id="drawer-flux-wrap">${renderXrayFlux(xrayFlux, refLinks, globalRefs)}</div>
+          ${xrayEvidence.length ? renderXrayEvidenceDetails(xrayEvidence, refLinks, globalRefs) : ''}
+        </section>
+
+        <section class="drawer-section">
+          <h3>
+            <span>X-ray Luminosities (${availXrayRecords.length})</span>
+            ${hasExtraXray ? `<button type="button" class="link-btn" id="toggle-all-xray">${xrayToggleLabel(showingAllXray)}</button>` : ''}
+          </h3>
+          ${availXrayRecords.length ? '<p class="muted-sm">Published values and adopted-distance estimates are labelled separately. Rows may describe different models or components of one observation.</p>' : ''}
+          <div id="drawer-xray-wrap">${renderXrayTable(xrayRecords, refLinks, globalRefs, record, { showAll: showingAllXray, preferredId: preferredXrayId })}</div>
         </section>
 
         <section class="drawer-section">
@@ -685,8 +849,16 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         toggleRadioBtn.textContent = radioToggleLabel(showingAllRadio);
       });
 
+      const toggleXrayBtn = document.getElementById('toggle-all-xray');
+      toggleXrayBtn?.addEventListener('click', () => {
+        showingAllXray = !showingAllXray;
+        document.getElementById('drawer-xray-wrap').innerHTML = renderXrayTable(xrayRecords, refLinks, globalRefs, record, { showAll: showingAllXray, preferredId: preferredXrayId });
+        toggleXrayBtn.textContent = xrayToggleLabel(showingAllXray);
+      });
+
       if (record) {
         if (!document.getElementById(record) && radioRecords.some(r => record === `science-radio-${r.radio_record_id}`)) toggleRadioBtn?.click();
+        if (!document.getElementById(record) && xrayRecords.some(r => record === `science-xray-${r.measurement_id}`)) toggleXrayBtn?.click();
         const row = document.getElementById(record);
         if (row && bodyEl.contains(row) && row.matches('tr[id^="science-"]')) {
           row.classList.add('record-target');

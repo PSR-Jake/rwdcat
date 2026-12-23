@@ -66,7 +66,15 @@ export function formatSpectralModel(model) {
   if (!present(model)) return '';
   const map = {
     power_law: 'Power law',
+    absorbed_power_law: 'Absorbed power law',
+    'absorbed power law': 'Absorbed power law',
     blackbody: 'Blackbody',
+    'power law (Gamma=2)': 'Power law (Γ=2)',
+    'blackbody (kT=0.3 keV)': 'Blackbody (0.3 keV)',
+    'blackbody (kT=0.3 keV) or power law (Gamma=2)': 'Blackbody / power law',
+    'thermal plasma plus power law': 'Thermal plasma + power law',
+    'three-temperature plasma': '3T plasma',
+    'two-temperature MEKAL': '2T MEKAL',
   };
   return map[model] || String(model);
 }

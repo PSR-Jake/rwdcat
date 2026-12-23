@@ -246,7 +246,7 @@ function renderRadioCell(sys) {
 
 function renderFlagsCell(sys) {
   const pills = [];
-  if (sys.hasXray) pills.push('<span class="mini-pill pill-det" title="X-ray data available">X</span>');
+  if (sys.hasXray) pills.push(`<span class="mini-pill pill-det" title="X-ray records including limits · ${Number(sys.available_xray_flux_record_count)} flux · ${Number(sys.available_xray_luminosity_record_count)} luminosity">X</span>`);
   if (sys.hasPol) pills.push(`<span class="mini-pill pill-muted" title="${sys.polCount} polarization record${sys.polCount === 1 ? '' : 's'}">Pol</span>`);
   return pills.length ? `<div class="flag-pills">${pills.join('')}</div>` : '<span class="muted-sm">—</span>';
 }
