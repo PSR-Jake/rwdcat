@@ -11,6 +11,8 @@ Reviewed 2026-12-23. The catalogue X flag means at least one numerical flux or l
 
 Sixteen luminosities lack an adopted evaluation. Distinct models, components, phases, combined spectra and individual visits can overlap. Group IDs describe luminosity records only. The group count does not measure independent exposures. Reference-only and adopted figures for one measurement share one row. The raw ledger includes non-X-ray quantities, non-numerical search outcomes and count rates.
 
+The [Ridder follow-up audit](RIDDER_XRAY.md) accounts for 90 printed cells. These comprise 89 compilation records plus one existing EF Eri paper value. The source and compilation references are separately labelled.
+
 ## Reproducible evidence
 
 Join on `measurement_id` to the [ledger](../data/gaia-dr4/measurements.csv). Resolve semicolon-separated keys in [references](../data/gaia-dr4/references.csv). Each numerical row gives a paper location or native field. The [review table](../scripts/xray_flux_review.csv) specifies instrument, band, absorption and evidence for 230 inherited fluxes. [Reviewed additions](../scripts/dr4_xray.py) supply 30 additional fluxes and original luminosities. The frozen release inputs remain unchanged.

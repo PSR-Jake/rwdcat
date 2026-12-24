@@ -161,6 +161,10 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
         for item in extra.values():
             if item['reference'] not in keys:
                 keys.append(item['reference'])
+        for row in flux:
+            for key in row['reference_key'].split(';'):
+                if key.strip() not in keys:
+                    keys.append(key.strip())
         ev['references'] = [by_key[k] for k in keys]
         ev['summary'] = summary
         ledger.extend(ev['measurements'])
@@ -213,6 +217,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     urls = read_json(ROOT / 'assets/reference_links.json')['references']
     links = {k:v for k,v in urls.items() if not OLD_GAIA.search(k + json.dumps(v))}
     links[xr.MO] = {'url':xr.MO_URL}
+    links.update({key:{'url':url} for key,url in xr.REFERENCE_URLS.items()})
     save('reference_links.json',dict(references=links))
     save('index.json',dict(systems=systems, references={k:v['url'] for k,v in links.items()}))
     save('coordinates.json',dict(systems=coords))

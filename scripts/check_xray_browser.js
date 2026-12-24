@@ -12,6 +12,7 @@ async page => {
       Number(s.available_xray_flux_record_count), Number(s.available_xray_luminosity_record_count)
     ]]));
   });
+  const ridder = { cells: 0, stars: 0 };
   const sources = page.locator('[data-open-source]');
   await sources.first().waitFor();
   const ids = await sources.evaluateAll(nodes => nodes.map(n => n.dataset.openSource));
@@ -36,11 +37,22 @@ async page => {
         n.textContent.includes(label)).textContent.match(/\((\d+)/)[1]);
       if (expected('X-ray Fluxes') !== flux.length || expected('X-ray Luminosities') !== lum.length ||
           expected('Raw measurement ledger') !== ledgerCount) bad.push('counts');
-      return {flux:flux.length, luminosity:lum.length, ledger:ledgerCount, bad};
+      const compiled = flux.filter(r => r.querySelector('[data-ref-role="compilation"]'));
+      const stars = compiled.filter(r => r.querySelector('.ridder-star'));
+      for (const row of compiled) {
+        const original = row.querySelector('[data-ref-role="original"] a');
+        const compilation = row.querySelector('[data-ref-role="compilation"] a');
+        if (!original || !compilation || original.href === compilation.href ||
+            compilation.textContent !== 'Ridder+23' || !row.innerText.includes('Original reference') ||
+            !row.innerText.includes('Compilation reference')) bad.push(row.id);
+      }
+      return {cells:compiled.length, stars:stars.length, flux:flux.length, luminosity:lum.length, ledger:ledgerCount, bad};
     });
     const [nf, nl] = expectedById[id];
     if (result.flux !== nf || result.luminosity !== nl) errors.push([id, nf, nl, result]);
     if (!!flag !== !!(result.flux + result.luminosity) || result.bad.length) errors.push([id, result]);
+    ridder.cells += result.cells;
+    ridder.stars += result.stars;
     count.flags += flag;
     for (const k of ['flux','luminosity','ledger']) count[k] += result[k];
     await page.locator('#drawer-close-btn').click();
@@ -49,5 +61,6 @@ async page => {
   if (await sources.count() !== count.flags || errors.length) throw Error(JSON.stringify({count,errors}));
   if (count.flags !== 58 || count.flux !== 260 || count.luminosity !== 77 || count.ledger !== 5420)
     throw Error(JSON.stringify(count));
-  return count;
+  if (ridder.cells !== 90 || ridder.stars !== 28) throw Error(JSON.stringify(ridder));
+  return { ...count, ridder };
 }

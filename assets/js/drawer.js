@@ -446,6 +446,13 @@ function xrayErrors(minus, plus) {
 }
 
 function xrayRefs(r, links, refs) {
+  if (r.compilation_reference_key) {
+    const group = (role, label, keys) => `<div data-ref-role="${role}">
+      <span class="sub-val">${esc(label)}</span>${splitList(keys).map(key => renderRefLink(key, links, refs)).join('<br>')}</div>`;
+    return group('original', `Original reference [${r.ridder_xray_ref}]`, r.original_reference_key)
+      + group('compilation', 'Compilation reference', r.compilation_reference_key)
+      + (r.catalogue_reference_key ? group('catalogue', 'Catalogue record', r.catalogue_reference_key) : '');
+  }
   return splitList(r.reference_key || r.reference_keys)
     .map((key) => renderRefLink(key, links, refs)).join('<br>');
 }
@@ -464,11 +471,16 @@ export function renderXrayFlux(records, links, refs) {
     const value = r.kind === 'upper_limit' ? `&lt; ${fmt(r.upper)}`
       : r.kind === 'range' ? `${fmt(r.lower)}–${fmt(r.upper)}`
         : `${r.check === 'approximation' ? '≈ ' : ''}${fmt(r.value)}`;
+    const printed = r.ridder_printed_cell;
+    const star = r.ridder_starred === 'true'
+      ? '<sup class="ridder-star" title="Ridder et al. raised the uncertainty to the 10% minimum">*</sup>' : '';
+    const display = printed ? esc(printed.replace(/\*$/, '')) + star : value + xrayErrors(r.error_minus, r.error_plus);
+    const origin = printed ? `<span class="sub-val">${r.check === 'paper' ? 'Original flux also in' : 'Compiled flux ·'} Ridder Table ${esc(r.ridder_table)}, row ${esc(r.ridder_row)}</span>` : '';
     const band = /^<?[\d.]+(-[\d.]+)?$/.test(r.band) ? r.band.replace('-', '–') + ' keV' : r.band;
     const absorption = r.absorption === 'unknown' ? 'Absorption unspecified' : prettyLabel(r.absorption);
     return `<tr id="science-flux-${esc(r.measurement_id)}" tabindex="-1">
-      <td>${value}${xrayErrors(r.error_minus, r.error_plus)}
-        <span class="sub-val">${esc(r.uncertainty_convention)}</span></td>
+      <td>${display}${origin}
+        ${printed ? '' : `<span class="sub-val">${esc(r.uncertainty_convention)}</span>`}</td>
       <td>${esc(band)}<span class="sub-val">${esc(absorption)}</span></td>
       <td>${esc(r.instrument)}<span class="sub-val">${esc(r.epoch_or_state || 'Epoch unspecified')}</span>
         <span class="sub-val">${esc([r.note, r.method].filter(Boolean).join(' '))}</span>${xrayNotes(r)}</td>
@@ -761,7 +773,7 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
                 <td class="mono">${esc(m.measurement_id)}</td>
                 <td>${esc(m.parameter)}</td>
                 <td class="mono">${esc(m.limit_type === 'range' ? `${m.lower_bound}–${m.upper_bound}` : m.upper_bound && /upper/i.test(m.limit_type) ? `< ${m.upper_bound}` : m.value_numeric || m.value_text || '—')} ${esc(m.unit || '')}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
-                <td>${renderRefLink(m.reference_key, refLinks, globalRefs)}</td>
+                <td>${m.compilation_reference_key ? xrayRefs(m, refLinks, globalRefs) : renderRefLink(m.reference_key, refLinks, globalRefs)}</td>
               </tr>`).join('')}</tbody>
             </table></div>
           </details>`
@@ -801,6 +813,7 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         <section class="drawer-section">
           <h3>X-ray Fluxes (${xrayFlux.length})</h3>
           ${xrayFlux.length ? '<p class="muted-sm">Rows can share observations. Select a measurement ID for methods and source details.</p>' : ''}
+          ${xrayFlux.some(r => r.ridder_starred === 'true') ? '<p class="muted-sm">* Ridder et al. raised the uncertainty to a 10% minimum. Values retain the printed rounding.</p>' : ''}
           <div id="drawer-flux-wrap">${renderXrayFlux(xrayFlux, refLinks, globalRefs)}</div>
           ${xrayEvidence.length ? renderXrayEvidenceDetails(xrayEvidence, refLinks, globalRefs) : ''}
         </section>

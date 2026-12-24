@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+from decimal import Decimal
 import re
 from collections import Counter
 from pathlib import Path
@@ -165,3 +166,74 @@ close(lum["mo26-xray-1kpc"]["original_value"], 3e30)
 print(
     f"Verified {len(systems)} systems, {len(flux)} fluxes ({native} native catalogue), {len(lum)} luminosity rows including placeholders."
 )
+
+# Ridder et al. arXiv:2303.01438v1 pp. 8–9. Check the printed transcription
+# separately from the catalogue numbers and the human-readable detail string.
+
+with (ROOT / "scripts/ridder_xray.csv").open() as stream:
+    cells = list(csv.DictReader(stream))
+papers = table("references", "id")
+links = json.loads((DATA / "reference_links.json").read_text())["references"]
+assert len(cells) == 118
+assert Counter(c["status"] for c in cells) == dict(value=90, repeat=20, unavailable=8)
+assert {c["measurement_id"] for c in cells if c["starred"] == "True"} == set(
+    """
+M01317 M01671 M01672 M03237 M02360 M02455 M02456 M02626 M03067
+M05662 M03367 M05932 M05933 M06055 M06056 M03721 M03722 M03872 M03873
+M04015 M06348 M04105 M04106 M04256 M06703 M06704 M06856 M06857""".split()
+)
+for t, n, narrow, broad in [("3", 28, 29, 24), ("4", 19, 20, 17)]:
+    group = [c for c in cells if c["table"] == t]
+    assert len({c["source_name"] for c in group}) == n
+    assert Counter(c["band"] for c in group if c["measurement_id"]) == {"1-10": narrow, "0.1-10": broad}
+    for i, c in enumerate(group):
+        assert int(c["row"]) == i // 2 + 1 and c["band"] == ("1-10", "0.1-10")[i % 2]
+        if c["continuation"] == "True":
+            assert all(c[k] == group[i - 2][k] for k in ("source_name", "xray_ref"))
+            if c["measurement_id"]:
+                assert c["source_name"] in ("AR UMa", "SS Cyg")
+        if c["status"] != "value":
+            assert not c["measurement_id"] and c["printed_cell"] == "..."
+            continue
+        mid = c["measurement_id"]
+        f, m = flux[mid], ledger[mid]
+        assert f["band"] == c["band"] and f["source_name"] == c["source_name"] and f["kind"] == "value"
+        for field in ("value", "error_minus", "error_plus"):
+            assert (Decimal(f[field]) if f[field] else "") == (Decimal(c[field]) if c[field] else ""), mid
+        assert f["ridder_printed_cell"] == c["printed_cell"] and f["ridder_starred"] == c["starred"].lower()
+        # Read the typography used by the browser independently of the numeric columns.
+        mantissa, power = c["printed_cell"].rstrip("*").split(" × ")
+        exponent = int(power.translate(str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789"))[2:])
+        printed = [Decimal(x).scaleb(exponent) for x in re.findall(r"\d+(?:\.\d+)?", mantissa)]
+        errors = [Decimal(f["error_plus"]), Decimal(f["error_minus"])] if f["error_plus"] else []
+        if "±" in mantissa:
+            assert errors[0] == errors[1]
+            errors = errors[:1]
+        assert printed == [Decimal(f["value"]), *errors], mid
+        assert c["printed_cell"].endswith("*") == (c["starred"] == "True")
+        assert (
+            f["ridder_row"] == c["row"] and f["ridder_table"] == t and f["ridder_xray_ref"] == c["xray_ref"]
+        )
+        assert f["original_reference_key"] == papers[c["xray_ref"]]["key"] == c["original_reference_key"]
+        assert f["compilation_reference_key"] == "Ridder+23"
+        keys = [f["original_reference_key"], "Ridder+23"]
+        if f["catalogue_reference_key"]:
+            keys.append(f["catalogue_reference_key"])
+        assert keys == [papers[k.strip()]["key"] for k in m["reference_ids"].split(";")]
+        assert ";".join(keys) == m["reference_key"] == f["reference_key"] and "Hewitt+20" not in keys
+        assert all(links[k]["url"] == index["references"][k] for k in keys)
+assert {k for k, r in flux.items() if r["compilation_reference_key"]} == {
+    k for k, r in flux.items() if r["check"] == "compilation"
+} | {"M00413"}
+assert papers["14"]["doi"] == "10.1111/j.1365-2966.2004.07242.x" and papers["20"]["doi"] == "10.1086/338103"
+for key, fragment in {
+    "2RXS_IXVel": "J/A%2BA/588/A103/cat2rxs&-c=123.82884",
+    "2RXS_IMEri": "J/A%2BA/588/A103/cat2rxs",
+    "4XMMDR11_IXVel": "IX/65/xmm4d11s&Source=201119710010001",
+    "XMM4XMMDR11_V1323Her": "IX/65/xmm4d11s&Source=205012301010001",
+    "4XMMDR11_BMCrB": "IX/65/xmm4d11s&Source=203008705010008",
+    "2SXPS_CMPhe": "IX/58/2sxps&2SXPS=151324",
+    "2SXPS_V347Pup": "IX/58/2sxps&2SXPS=142122",
+}.items():
+    assert fragment in links[key]["url"]
+print("Ridder Tables 3 and 4 verified: 90 cells, 28 stars and 28 ellipses.")

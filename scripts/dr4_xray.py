@@ -9,6 +9,78 @@ MO = "Mo+26_ASKAPJ1448"
 MO_DOI = "10.1093/mnras/stag2088"
 MO_URL = "https://doi.org/" + MO_DOI
 
+# Table positions include radio-only continuation lines. Only new X-ray cells get IDs.
+RIDDER = index(
+    [r for r in read_csv(ROOT / "scripts/ridder_xray.csv") if r["measurement_id"]], "measurement_id"
+)
+CATALOGUE_ROWS = {
+    "2RXS_IXVel": "J/A%2BA/588/A103/cat2rxs&-c=123.82884%20-49.22283&-c.rs=30",
+    "2RXS_IMEri": "J/A%2BA/588/A103/cat2rxs&-c=66.17033%20-20.12056&-c.rs=5",
+    "4XMMDR11_BMCrB": "IX/65/xmm4d11s&Source=203008705010008",
+    "4XMMDR11_IXVel": "IX/65/xmm4d11s&Source=201119710010001",
+    "XMM4XMMDR11_V1323Her": "IX/65/xmm4d11s&Source=205012301010001",
+    "2SXPS_CMPhe": "IX/58/2sxps&2SXPS=151324",
+    "2SXPS_V347Pup": "IX/58/2sxps&2SXPS=142122",
+}
+REFERENCE_URLS = {
+    key: "https://vizier.cfa.harvard.edu/viz-bin/VizieR-4?-source=" + query + "&-out.all"
+    for key, query in CATALOGUE_ROWS.items()
+}
+REFERENCE_URLS["Eracleous+91"] = "https://articles.adsabs.harvard.edu/pdf/1991ApJ...382..290E"
+CORRECTED_DOIS = {"Still+01": "10.1086/338103", "Ramsay+04": "10.1111/j.1365-2966.2004.07242.x"}
+RIDDER_FIELDS = (
+    "original_reference_key",
+    "compilation_reference_key",
+    "catalogue_reference_key",
+    "ridder_table",
+    "ridder_row",
+    "ridder_xray_ref",
+    "ridder_starred",
+    "ridder_printed_cell",
+)
+
+
+def apply_ridder(r, ids):
+    mid = r["measurement_id"]
+    cell = RIDDER[mid]
+    assert cell["source_name"] == r["source_name"] and cell["band"] == FLUX_REVIEW[mid]["band"]
+    original = cell["original_reference_key"]
+    assert str(ids[original]) == cell["xray_ref"]
+    catalogue = [k.strip() for k in r["reference_key"].split(";") if k.strip() in CATALOGUE_ROWS]
+    keys = [original, "Ridder+23", *catalogue]
+    label = "Ridder et al. (2023), Table {table}, row {row}, X-ray ref. [{xray_ref}]".format(**cell)
+    if cell["starred"] == "True":
+        convention = "Ridder * marks an error raised to the 10% minimum. Printed rounding retained."
+    elif cell["error_minus"]:
+        convention = "Unstarred uncertainty as printed by Ridder et al."
+    else:
+        convention = "No uncertainty printed by Ridder et al."
+    r.update(
+        original_reference_key=original,
+        compilation_reference_key="Ridder+23",
+        catalogue_reference_key=";".join(catalogue),
+        ridder_table=cell["table"],
+        ridder_row=cell["row"],
+        ridder_xray_ref=cell["xray_ref"],
+        ridder_starred=cell["starred"].lower(),
+        ridder_printed_cell=cell["printed_cell"],
+        reference_key=";".join(keys),
+        reference_ids="; ".join(ids[k] for k in keys),
+        uncertainty_convention=convention,
+        public_uncertainty_label=convention,
+    )
+    if mid in ("M00667", "M00668"):
+        r["location"] = "RXJ0502.8+1624 (Tau 4), named row and §3.2"
+    if mid in ("M06856", "M06857"):
+        peak = "X-ray" if mid == "M06856" else "radio"
+        r.update(
+            epoch_or_state=f"Simultaneous radio and X-ray data at maximum {peak} luminosity",
+            assumption="Ridder Figure 5 identifies two simultaneous pairs. Swift ObsID and conversion parameters unspecified.",
+            adoption_reason="Keep the two distinct simultaneous points in Figure 5.",
+        )
+    r["location"] = label + ". " + r["location"]
+
+
 # Eracleous et al. 1991, Tables 1 and 2. IPC observed F, model-corrected F
 # (10^-11 cgs), observed L (10^31 cgs). Errors are minus, plus.
 IPC = [
@@ -190,6 +262,25 @@ def additions(name):
 
 
 def review_reference(row):
+    key = row["key"]
+    if key in CORRECTED_DOIS:
+        doi = CORRECTED_DOIS[key]
+        row.update(
+            doi=doi,
+            stable_link="https://doi.org/" + doi,
+            public_reference_url="https://doi.org/" + doi,
+            release_link_repair_note="DOI corrected against journal title, volume and page.",
+        )
+    if key in REFERENCE_URLS:
+        url = REFERENCE_URLS[key]
+        row.update(
+            download_url=url,
+            public_reference_url=url,
+            public_reference_link_role="catalogue record" if key in CATALOGUE_ROWS else "ADS scan",
+            public_reference_link_status="Checked 2026-12-24",
+        )
+        if key in CATALOGUE_ROWS:
+            row["stable_link"] = url
     checks = {
         "Vogel+11_HS0922": "X-ray fits checked on p. 5, including both phases and the 140 pc convention.",
         "Remillard+94_ARUMa": "Original scan, p. 288. Einstein high-state band flux and model soft peak checked.",
@@ -399,6 +490,9 @@ def extend_ledger(rows, ids):
                 location="Mo et al., published discussion at 1 kpc. Anumarlapudi Table 4.",
                 verification_status="published_text_checked",
             )
+    for r in rows:
+        if r["measurement_id"] in RIDDER:
+            apply_ridder(r, ids)
     return extra
 
 
@@ -427,6 +521,15 @@ def flux_rows(rows, extra):
         def scaled(field):
             return number(float(r[field]) * scale) if r[field] else ""
 
+        if mid in RIDDER:
+            # The detail view keeps the paper's printed precision. Fail on stale inputs.
+            for key, field in (
+                ("value", "value_numeric"),
+                ("error_minus", "error_minus"),
+                ("error_plus", "error_plus"),
+            ):
+                expected = RIDDER[mid][key]
+                assert scaled(field) == (number(float(expected)) if expected else ""), (mid, key)
         if info.get("native_value"):
             assert isclose(
                 float(scaled("value_numeric")),
@@ -455,6 +558,7 @@ def flux_rows(rows, extra):
                     "location",
                 )
             },
+            **{key: r[key] for key in RIDDER_FIELDS if key in r},
             "instrument": info["instrument"],
             "band": info["band"],
             "absorption": info["absorption"],

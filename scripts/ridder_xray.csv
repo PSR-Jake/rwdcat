@@ -1,0 +1,119 @@
+table,row,printed_name,source_name,continuation,band,status,printed_cell,value,error_minus,error_plus,starred,xray_ref,original_reference_key,measurement_id
+3,1,EQ Cet,EQ Cet,False,1-10,value,9 ± 4 × 10⁻¹³,9E-13,4E-13,4E-13,False,9,Evans+20,M00064
+3,1,EQ Cet,EQ Cet,False,0.1-10,value,1.2 ± 0.4 × 10⁻¹²,1.2E-12,4E-13,4E-13,False,9,Evans+20,M00065
+3,2,BS Tri,BS Tri,False,1-10,value,1.7 ± 0.6 × 10⁻¹²,1.7E-12,6E-13,6E-13,False,22,Voges+99,M00319
+3,2,BS Tri,BS Tri,False,0.1-10,value,1.9 ± 0.6 × 10⁻¹²,1.9E-12,6E-13,6E-13,False,22,Voges+99,M00320
+3,3,EF Eri,EF Eri,False,1-10,value,3.7 × 10⁻¹⁴,3.7E-14,,,False,19,Schwope+07,M00414
+3,3,EF Eri,EF Eri,False,0.1-10,value,6.0 × 10⁻¹⁴,6.0E-14,,,False,19,Schwope+07,M00413
+3,4,UZ For,UZ For,False,1-10,value,2.5 ± 0.7 × 10⁻¹³,2.5E-13,7E-14,7E-14,False,20,Still+01,M00567
+3,4,UZ For,UZ For,False,0.1-10,value,3.1 ± 0.7 × 10⁻¹³,3.1E-13,7E-14,7E-14,False,20,Still+01,M00568
+3,5,RXJ0502.8+1624,RXJ0502.8+1624 (Tau 4),False,1-10,value,1.0 ± 0.2 × 10⁻¹⁰,1.0E-10,2E-11,2E-11,False,3,Boller+16,M00667
+3,5,RXJ0502.8+1624,RXJ0502.8+1624 (Tau 4),False,0.1-10,value,1.1 ± 0.2 × 10⁻¹⁰,1.1E-10,2E-11,2E-11,False,3,Boller+16,M00668
+3,6,LW Cam,LW Cam,False,1-10,value,2.3 ± 0.5 × 10⁻¹²,2.3E-12,5E-13,5E-13,False,22,Voges+99,M00773
+3,6,LW Cam,LW Cam,False,0.1-10,value,2.8 ± 0.5 × 10⁻¹²,2.8E-12,5E-13,5E-13,False,22,Voges+99,M00774
+3,7,VV Pup,VV Pup,False,1-10,value,2.7 × 10⁻¹²,2.7E-12,,,False,4,Bonnet-Bidaud+20,M05373
+3,7,VV Pup,VV Pup,False,0.1-10,value,3.5 × 10⁻¹²,3.5E-12,,,False,4,Bonnet-Bidaud+20,M05374
+3,8,FR Lyn,FR Lyn,False,1-10,value,2.4 ± 1.1 × 10⁻¹³,2.4E-13,1.1E-13,1.1E-13,False,22,Voges+99,M05474
+3,8,FR Lyn,FR Lyn,False,0.1-10,value,6.5 ± 1.1 × 10⁻¹³,6.5E-13,1.1E-13,1.1E-13,False,22,Voges+99,M05475
+3,9,WX LMi,WX LMi,False,1-10,value,8.7 × 10⁻¹⁵,8.7E-15,,,False,23,Vogel+07,M01192
+3,9,WX LMi,WX LMi,False,0.1-10,value,4.2 × 10⁻¹⁴,4.2E-14,,,False,23,Vogel+07,M01193
+3,10,WX LMi,WX LMi,True,1-10,repeat,...,,,,,23,Vogel+07,
+3,10,WX LMi,WX LMi,True,0.1-10,repeat,...,,,,,23,Vogel+07,
+3,11,ST LMi,ST LMi,False,1-10,value,4.0 ± 0.5 × 10⁻¹⁴,4.0E-14,5E-15,5E-15,False,24,Webb+20,M01316
+3,11,ST LMi,ST LMi,False,0.1-10,value,6.0 ± 0.6 × 10⁻¹⁴*,6.0E-14,6E-15,6E-15,True,24,Webb+20,M01317
+3,12,AR UMa,AR UMa,False,1-10,value,2.4 × 10⁻¹³,2.4E-13,,,False,21,Szkody+99,M01461
+3,12,AR UMa,AR UMa,False,0.1-10,value,3.2 × 10⁻¹³,3.2E-13,,,False,21,Szkody+99,M01462
+3,13,AR UMa,AR UMa,True,1-10,value,1.3 × 10⁻¹²,1.3E-12,,,False,21,Szkody+99,M01463
+3,13,AR UMa,AR UMa,True,0.1-10,value,1.7 × 10⁻¹²,1.7E-12,,,False,21,Szkody+99,M01464
+3,14,EU UMa,EU UMa,False,1-10,value,6 (+2/−5) × 10⁻¹³,6E-13,5E-13,2E-13,False,14,Ramsay+04,M01529
+3,14,EU UMa,EU UMa,False,0.1-10,unavailable,...,,,,,14,Ramsay+04,
+3,15,V1043 Cen,V1043 Cen,False,1-10,value,7.9 ± 0.8 × 10⁻¹³*,7.9E-13,8E-14,8E-14,True,24,Webb+20,M01671
+3,15,V1043 Cen,V1043 Cen,False,0.1-10,value,1.0 ± 0.1 × 10⁻¹²*,1.0E-12,1E-13,1E-13,True,24,Webb+20,M01672
+3,16,J1503-2207,J1503-2207,False,1-10,value,1.5 ± 0.2 × 10⁻¹²,1.5E-12,2E-13,2E-13,False,9,Evans+20,M01771
+3,16,J1503-2207,J1503-2207,False,0.1-10,value,2.0 ± 0.2 × 10⁻¹²,2.0E-12,2E-13,2E-13,False,9,Evans+20,M01772
+3,17,BM CrB,BM CrB,False,1-10,value,1.6 ± 1.5 × 10⁻¹⁴,1.6E-14,1.5E-14,1.5E-14,False,24,Webb+20,M01907
+3,17,BM CrB,BM CrB,False,0.1-10,value,2.1 ± 1.5 × 10⁻¹⁴,2.1E-14,1.5E-14,1.5E-14,False,24,Webb+20,M01908
+3,18,MR Ser,MR Ser,False,1-10,value,1.5 × 10⁻¹²,1.5E-12,,,False,13,Ramsay+94,M01992
+3,18,MR Ser,MR Ser,False,0.1-10,value,1.8 × 10⁻¹²,1.8E-12,,,False,13,Ramsay+94,M01993
+3,19,MR Ser,MR Ser,True,1-10,repeat,...,,,,,13,Ramsay+94,
+3,19,MR Ser,MR Ser,True,0.1-10,repeat,...,,,,,13,Ramsay+94,
+3,20,MQ Dra,MQ Dra,False,1-10,value,2.9 ± 0.8 × 10⁻¹⁴,2.9E-14,8E-15,8E-15,False,24,Webb+20,M02096
+3,20,MQ Dra,MQ Dra,False,0.1-10,value,7.5 ± 0.8 × 10⁻¹⁴,7.5E-14,8E-15,8E-15,False,24,Webb+20,M02097
+3,21,AP CrB,AP CrB,False,1-10,value,4.9 ± 1.6 × 10⁻¹³,4.9E-13,1.6E-13,1.6E-13,False,22,Voges+99,M02190
+3,21,AP CrB,AP CrB,False,0.1-10,value,8.7 ± 1.6 × 10⁻¹³,8.7E-13,1.6E-13,1.6E-13,False,22,Voges+99,M02191
+3,22,AR Sco,AR Sco,False,1-10,value,1.80 × 10⁻¹²,1.80E-12,,,False,11,Marsh+16,M07051
+3,22,AR Sco,AR Sco,False,0.1-10,unavailable,...,,,,,11,Marsh+16,
+3,23,V2400 Oph,V2400 Oph,False,1-10,value,4.4 ± 0.4 × 10⁻¹¹*,4.4E-11,4E-12,4E-12,True,24,Webb+20,M03237
+3,23,V2400 Oph,V2400 Oph,False,0.1-10,unavailable,...,,,,,24,Webb+20,
+3,24,V1007 Her,V1007 Her,False,1-10,value,1.6 ± 0.7 × 10⁻¹³,1.6E-13,7E-14,7E-14,False,22,Voges+99,M02359
+3,24,V1007 Her,V1007 Her,False,0.1-10,value,9.4 ± 0.9 × 10⁻¹³*,9.4E-13,9E-14,9E-14,True,22,Voges+99,M02360
+3,25,V1323 Her,V1323 Her,False,1-10,value,1.6 ± 0.2 × 10⁻¹²*,1.6E-12,2E-13,2E-13,True,24,Webb+20,M02455
+3,25,V1323 Her,V1323 Her,False,0.1-10,value,2.0 ± 0.2 × 10⁻¹²*,2.0E-12,2E-13,2E-13,True,24,Webb+20,M02456
+3,26,AM Her,AM Her,False,1-10,value,1.1 ± 0.1 × 10⁻¹⁰*,1.1E-10,1E-11,1E-11,True,24,Webb+20,M02626
+3,26,AM Her,AM Her,False,0.1-10,unavailable,...,,,,,24,Webb+20,
+3,27,AM Her,AM Her,True,1-10,repeat,...,,,,,24,Webb+20,
+3,27,AM Her,AM Her,True,0.1-10,repeat,...,,,,,24,Webb+20,
+3,28,V1432 Aql,V1432 Aql,False,1-10,value,2.1 × 10⁻¹¹,2.1E-11,,,False,15,Rana+05,M02729
+3,28,V1432 Aql,V1432 Aql,False,0.1-10,value,4.1 × 10⁻¹¹,4.1E-11,,,False,15,Rana+05,M02730
+3,29,J1955+0045,J1955+0045,False,1-10,value,1.1 ± 0.1 × 10⁻¹¹,1.1E-11,1E-12,1E-12,False,24,Webb+20,M02809
+3,29,J1955+0045,J1955+0045,False,0.1-10,value,1.3 ± 0.1 × 10⁻¹¹,1.3E-11,1E-12,1E-12,False,24,Webb+20,M02810
+3,30,AE Aqr,AE Aqr,False,1-10,value,5.1 ± 0.5 × 10⁻¹²*,5.1E-12,5E-13,5E-13,True,8,Eracleous+91,M03067
+3,30,AE Aqr,AE Aqr,False,0.1-10,unavailable,...,,,,,8,Eracleous+91,
+3,31,HU Aqr,HU Aqr,False,1-10,value,3.3 × 10⁻¹⁴,3.3E-14,,,False,18,Schwarz+09,M05591
+3,31,HU Aqr,HU Aqr,False,0.1-10,value,5.4 × 10⁻¹⁴,5.4E-14,,,False,18,Schwarz+09,M05592
+3,32,V388 Peg,V388 Peg,False,1-10,value,4.1 ± 0.8 × 10⁻¹²,4.1E-12,8E-13,8E-13,False,9,Evans+20,M03125
+3,32,V388 Peg,V388 Peg,False,0.1-10,value,6 ± 2 × 10⁻¹¹,6E-11,2E-11,2E-11,False,9,Evans+20,M03126
+4,1,CM Phe,CM Phe,False,1-10,value,3.3 ± 0.3 × 10⁻¹²*,3.3E-12,3E-13,3E-13,True,9,Evans+20,M05662
+4,1,CM Phe,CM Phe,False,0.1-10,value,4.2 ± 0.4 × 10⁻¹²,4.2E-12,4E-13,4E-13,False,9,Evans+20,M05663
+4,2,RX And,RX And,False,1-10,value,7 ± 2 × 10⁻¹³,7E-13,2E-13,2E-13,False,9,Evans+20,M03366
+4,2,RX And,RX And,False,0.1-10,value,1.0 ± 0.1 × 10⁻¹¹*,1.0E-11,1E-12,1E-12,True,9,Evans+20,M03367
+4,3,RX And,RX And,True,1-10,repeat,...,,,,,9,Evans+20,
+4,3,RX And,RX And,True,0.1-10,repeat,...,,,,,9,Evans+20,
+4,4,TT Ari,TT Ari,False,1-10,value,2.40 × 10⁻¹¹,2.40E-11,,,False,12,Mauche+02,M03507
+4,4,TT Ari,TT Ari,False,0.1-10,value,3.10 × 10⁻¹¹,3.10E-11,,,False,12,Mauche+02,M03508
+4,5,TT Ari,TT Ari,True,1-10,repeat,...,,,,,12,Mauche+02,
+4,5,TT Ari,TT Ari,True,0.1-10,repeat,...,,,,,12,Mauche+02,
+4,6,IM Eri,IM Eri,False,1-10,value,4.3 ± 1.1 × 10⁻¹²,4.3E-12,1.1E-12,1.1E-12,False,3,Boller+16,M03614
+4,6,IM Eri,IM Eri,False,0.1-10,value,5.5 ± 1.0 × 10⁻¹²,5.5E-12,1.0E-12,1.0E-12,False,3,Boller+16,M03615
+4,7,V347 Pup,V347 Pup,False,1-10,value,1.7 ± 0.4 × 10⁻¹³,1.7E-13,4E-14,4E-14,False,9,Evans+20,M05796
+4,7,V347 Pup,V347 Pup,False,0.1-10,value,2.1 ± 0.6 × 10⁻¹³,2.1E-13,6E-14,6E-14,False,9,Evans+20,M05797
+4,8,U Gem,U Gem,False,1-10,value,1.0 ± 0.1 × 10⁻¹¹*,1.0E-11,1E-12,1E-12,True,24,Webb+20,M05932
+4,8,U Gem,U Gem,False,0.1-10,value,1.2 ± 0.1 × 10⁻¹¹*,1.2E-11,1E-12,1E-12,True,24,Webb+20,M05933
+4,9,YZ Cnc,YZ Cnc,False,1-10,value,8.5 ± 0.8 × 10⁻¹²*,8.5E-12,8E-13,8E-13,True,24,Webb+20,M06055
+4,9,YZ Cnc,YZ Cnc,False,0.1-10,value,1.5 ± 0.2 × 10⁻¹¹*,1.5E-11,2E-12,2E-12,True,24,Webb+20,M06056
+4,10,YZ Cnc,YZ Cnc,True,1-10,repeat,...,,,,,24,Webb+20,
+4,10,YZ Cnc,YZ Cnc,True,0.1-10,repeat,...,,,,,24,Webb+20,
+4,11,IX Vel,IX Vel,False,1-10,value,2.2 ± 0.2 × 10⁻¹²*,2.2E-12,2E-13,2E-13,True,24,Webb+20,M03721
+4,11,IX Vel,IX Vel,False,0.1-10,value,4.2 ± 0.4 × 10⁻¹²*,4.2E-12,4E-13,4E-13,True,24,Webb+20,M03722
+4,12,SU Uma,SU UMa,False,1-10,value,5.40 × 10⁻¹²,5.40E-12,,,False,5,Collins+10,M06197
+4,12,SU Uma,SU UMa,False,0.1-10,value,7.60 × 10⁻¹²,7.60E-12,,,False,5,Collins+10,M06198
+4,13,SU Uma,SU UMa,True,1-10,repeat,...,,,,,5,Collins+10,
+4,13,SU Uma,SU UMa,True,0.1-10,repeat,...,,,,,5,Collins+10,
+4,14,Z Cam,Z Cam,False,1-10,value,4.7 ± 0.5 × 10⁻¹²*,4.7E-12,5E-13,5E-13,True,17,Saitou+12,M03872
+4,14,Z Cam,Z Cam,False,0.1-10,value,5.7 ± 0.6 × 10⁻¹²*,5.7E-12,6E-13,6E-13,True,17,Saitou+12,M03873
+4,15,Z Cam,Z Cam,True,1-10,repeat,...,,,,,17,Saitou+12,
+4,15,Z Cam,Z Cam,True,0.1-10,repeat,...,,,,,17,Saitou+12,
+4,16,RW Sex,RW Sex,False,1-10,value,4.4 ± 0.5 × 10⁻¹²,4.4E-12,5E-13,5E-13,False,9,Evans+20,M04014
+4,16,RW Sex,RW Sex,False,0.1-10,value,5.6 ± 0.6 × 10⁻¹²*,5.6E-12,6E-13,6E-13,True,9,Evans+20,M04015
+4,17,RW Sex,RW Sex,True,1-10,repeat,...,,,,,9,Evans+20,
+4,17,RW Sex,RW Sex,True,0.1-10,repeat,...,,,,,9,Evans+20,
+4,18,QS Vir,QS Vir,False,1-10,value,8.5 ± 0.9 × 10⁻¹³*,8.5E-13,9E-14,9E-14,True,24,Webb+20,M06348
+4,18,QS Vir,QS Vir,False,0.1-10,unavailable,...,,,,,24,Webb+20,
+4,19,V1084 Her,V1084 Her,False,1-10,value,1.6 ± 0.2 × 10⁻¹²*,1.6E-12,2E-13,2E-13,True,24,Webb+20,M04105
+4,19,V1084 Her,V1084 Her,False,0.1-10,value,1.8 ± 0.2 × 10⁻¹²*,1.8E-12,2E-13,2E-13,True,24,Webb+20,M04106
+4,20,LS IV -08 3,LS IV -08 3,False,1-10,value,4.0 ± 0.7 × 10⁻¹²,4.0E-12,7E-13,7E-13,False,3,Boller+16,M06432
+4,20,LS IV -08 3,LS IV -08 3,False,0.1-10,value,5.1 ± 0.9 × 10⁻¹²,5.1E-12,9E-13,9E-13,False,3,Boller+16,M06433
+4,21,V341 Ara,V341 Ara,False,1-10,value,1.2 ± 0.2 × 10⁻¹²,1.2E-12,2E-13,2E-13,False,9,Evans+20,M06591
+4,21,V341 Ara,V341 Ara,False,0.1-10,value,1.5 ± 0.3 × 10⁻¹²,1.5E-12,3E-13,3E-13,False,9,Evans+20,M06592
+4,22,V603 Aql,V603 Aql,False,1-10,value,6.7 ± 1.1 × 10⁻¹³,6.7E-13,1.1E-13,1.1E-13,False,9,Evans+20,M04255
+4,22,V603 Aql,V603 Aql,False,0.1-10,value,4.3 ± 0.4 × 10⁻¹²*,4.3E-12,4E-13,4E-13,True,9,Evans+20,M04256
+4,23,V603 Aql,V603 Aql,True,1-10,repeat,...,,,,,9,Evans+20,
+4,23,V603 Aql,V603 Aql,True,0.1-10,repeat,...,,,,,9,Evans+20,
+4,24,V3885 Sgr,V3885 Sgr,False,1-10,value,4.8 ± 0.5 × 10⁻¹²*,4.8E-12,5E-13,5E-13,True,9,Evans+20,M06703
+4,24,V3885 Sgr,V3885 Sgr,False,0.1-10,value,6.1 ± 0.6 × 10⁻¹²*,6.1E-12,6E-13,6E-13,True,9,Evans+20,M06704
+4,25,V5662 Sgr,V5662 Sgr,False,1-10,value,3.3 ± 0.9 × 10⁻¹²,3.3E-12,9E-13,9E-13,False,3,Boller+16,M06759
+4,25,V5662 Sgr,V5662 Sgr,False,0.1-10,value,4.2 ± 1.1 × 10⁻¹²,4.2E-12,1.1E-12,1.1E-12,False,3,Boller+16,M06760
+4,26,SS Cyg,SS Cyg,False,1-10,value,9.0 ± 0.9 × 10⁻¹⁰*,9.0E-10,9E-11,9E-11,True,16,Russell+16,M06856
+4,26,SS Cyg,SS Cyg,False,0.1-10,unavailable,...,,,,,16,Russell+16,
+4,27,SS Cyg,SS Cyg,True,1-10,value,4.1 (+0.5/−0.4) × 10⁻¹¹*,4.1E-11,4E-12,5E-12,True,16,Russell+16,M06857
+4,27,SS Cyg,SS Cyg,True,0.1-10,unavailable,...,,,,,16,Russell+16,
