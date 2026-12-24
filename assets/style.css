@@ -1642,3 +1642,21 @@ tr:hover .copy-mini, .copy-mini:focus-visible { opacity: 1; }
 .xray-details { margin-top: .25rem; font-size: .72rem; }
 .xray-details summary { color: var(--muted); cursor: pointer; }
 .xray-details div { margin-top: .3rem; }
+
+.source-drawer .radio-measures { min-width: 40rem; table-layout: fixed; }
+.radio-measures td { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.radio-measures th:first-child { width: 23%; }
+.radio-measures th:nth-child(3) { width: 17%; }
+.radio-measures th:nth-child(4) { width: 18%; }
+.radio-measures .sub-val { white-space: normal; line-height: 1.35; }
+.radio-measures [data-ref-role] + [data-ref-role] { margin-top: .45rem; }
+.radio-measures th { white-space: normal; }
+@media (max-width: 680px) {
+  .source-drawer .radio-measures { min-width: 0; }
+  .radio-measures thead { display: none; }
+  .radio-measures tbody { display: block; }
+  .radio-measures tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .source-drawer .radio-measures td { min-width: 0; border: 0; }
+  .radio-measures [data-radio="comparison"] { grid-column: 1 / -1; background: var(--surface-subtle); }
+  .radio-measures [data-radio="comparison"]::before { content: 'Ridder (2023) / Notes'; display: block; color: var(--muted); }
+}

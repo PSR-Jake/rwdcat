@@ -27,28 +27,80 @@ function renderRefLink(key, refLinks, globalRefs) {
   return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(key)}</a>` : esc(key);
 }
 
+function radioNumber(value) {
+  const n = numOrNull(value);
+  if (n === null) return '—';
+  const compact = formatCompactNumber(n);
+  return Number(compact.replaceAll(',', '')) === n ? compact : String(n);
+}
+
 function formatRadioFlux(r) {
-  const im = r.image;
-  const prefix = r.censoring === 'upper_limit' ? '&lt; ' : r.censoring === 'lower_limit' ? '&gt; ' : '';
-  if (im && Object.keys(im).length) {
-    const v = im.image_limit_ujy_beam || im.image_value_ujy_beam ||
-      (present(im.image_range_low_ujy_beam) && present(im.image_range_high_ujy_beam)
-        ? `${formatCompactNumber(im.image_range_low_ujy_beam)}–${formatCompactNumber(im.image_range_high_ujy_beam)}` : null);
-    if (v) return `${prefix}${typeof v === 'string' && v.includes('–') ? v : formatCompactNumber(v)} ${esc(formatUnit(im.image_unit || 'µJy beam⁻¹'))}`;
+  const unit = r.image?.image_unit || r.unit || 'uJy';
+  const suffix = /beam/i.test(unit) ? 'µJy beam⁻¹' : 'µJy';
+  const prefix = r.limit_operator === '≤' ? '≤ ' : r.censoring === 'upper_limit' ? '&lt; ' : r.censoring === 'lower_limit' ? '&gt; ' : '';
+  const value = [r.flux_limit_ujy, r.flux_value_ujy, r.image?.image_limit_ujy_beam,
+    r.image?.image_value_ujy_beam, r.limit_value, r.value].find(present);
+  let text;
+  if (present(value)) {
+    text = prefix + radioNumber(value);
+    if (r.flux_uncertainty_representation === 'reported_range') {
+      text += ` +${radioNumber(r.reported_offset_plus_ujy)} / −${radioNumber(r.reported_offset_minus_ujy)} (range)`;
+    } else if (!prefix) {
+      const lo = numOrNull(r.flux_error_minus_ujy || r.standardized_error_minus);
+      const hi = numOrNull(r.flux_error_plus_ujy || r.standardized_error_plus);
+      if (lo !== null && hi === lo) text += ` ± ${radioNumber(lo)}`;
+      else if (lo !== null || hi !== null) text += ` +${radioNumber(hi)} / −${radioNumber(lo)}`;
+    }
+  } else {
+    const lo = r.flux_range_low_ujy || r.range_low;
+    const hi = r.flux_range_high_ujy || r.range_high;
+    if (!present(lo) || !present(hi)) return '—';
+    const endpoint = (v, e) => radioNumber(v) + (present(e) ? ` ± ${radioNumber(e)}` : '');
+    text = endpoint(lo, r.range_low_error_ujy) + '–' + endpoint(hi, r.range_high_error_ujy);
   }
-  const val = r.limit_value || r.value || r.flux_limit_ujy || r.flux_value_ujy;
-  if (present(val)) {
-    const unit = r.unit ? formatUnit(r.unit) : 'µJy';
-    return `${prefix}${formatCompactNumber(val)} ${esc(unit)}`;
-  }
-  if (present(r.range_low) && present(r.range_high)) {
-    return `${formatCompactNumber(r.range_low)}–${formatCompactNumber(r.range_high)} ${esc(formatUnit(r.unit || 'µJy'))}`;
-  }
-  return '—';
+  return `${text} ${suffix}`;
+}
+
+function radioNativeUnits(r) {
+  if (!/^mJy/.test(r.original_unit || '') || r.value_provenance === 'compilation') return '';
+  const value = numOrNull(r.original_value);
+  const scaled = numOrNull(r.flux_value_ujy || r.value);
+  if (value === null || scaled === null || r.censoring !== 'none' || Math.abs(value * 1000 - scaled) > 1e-8) return '';
+  const error = r.original_error_minus && r.original_error_minus === r.original_error_plus
+    ? ' ± ' + r.original_error_minus : '';
+  return r.original_value + error + (/beam/.test(r.original_unit) ? ' mJy beam⁻¹' : ' mJy');
+}
+
+function radioBand(r) {
+  const range = present(r.frequency_low_ghz) && present(r.frequency_high_ghz);
+  const center = present(r.frequency_ghz);
+  const lines = [];
+  if (range) lines.push(`${Number(r.frequency_low_ghz)}–${Number(r.frequency_high_ghz)} GHz`);
+  if (center) lines.push(`${range ? 'Center ' : ''}${Number(r.frequency_ghz)} GHz`);
+  return lines.length ? lines.join('<br>') : esc(r.band_description || r.frequency_original_text || '—');
+}
+
+function radioReferences(r, links, refs) {
+  const group = (role, title, key) => `<div data-ref-role="${role}"><span class="sub-val">${title}</span>${renderRefLink(key, links, refs)}</div>`;
+  const original = r.original_reference_key || r.primary_reference_key;
+  return group('original', 'Original reference', original)
+    + (r.compilation_reference_key ? group('compilation', 'Compilation reference', r.compilation_reference_key) : '')
+    + splitList(r.reference_keys).filter(k => k !== original && k !== r.compilation_reference_key)
+      .map(k => group('related', 'Related reference', k)).join('');
+}
+
+function radioCompilation(r, links, refs) {
+  const note = r.radio_note ? `<span class="sub-val">${esc(r.radio_note)}</span>` : '';
+  if (!r.ridder_table) return note || '—';
+  const ref = r.ridder_printed_key !== r.original_reference_key
+    ? renderRefLink(r.ridder_printed_key, links, refs) : esc(r.ridder_printed_key);
+  return `<b>${esc(r.ridder_printed_cell)} µJy</b><br>${esc(r.ridder_band_ghz.replace('-', '–'))} GHz
+    <span class="sub-val">Table ${esc(r.ridder_table)}, row ${esc(r.ridder_row)} · printed [${esc(r.ridder_radio_ref)}] ${ref}</span>
+    ${r.ridder_starred === 'True' ? '<span class="sub-val">* Ridder 10% error floor</span>' : ''}${note}`;
 }
 
 function formatRadioLnu(r) {
-  const prefix = r.censoring === 'upper_limit' ? '&lt; ' : r.censoring === 'lower_limit' ? '&gt; ' : '';
+  const prefix = r.limit_operator === '≤' ? '≤ ' : r.censoring === 'upper_limit' ? '&lt; ' : r.censoring === 'lower_limit' ? '&gt; ' : '';
   if (present(r.lnu_limit_erg_s_hz)) return `${prefix}${formatSci(r.lnu_limit_erg_s_hz)}`;
   if (present(r.lnu_value_erg_s_hz)) return formatSci(r.lnu_value_erg_s_hz);
   if (present(r.lnu_range_low_erg_s_hz) && present(r.lnu_range_high_erg_s_hz)) {
@@ -303,33 +355,37 @@ export function renderRadioTable(records, refLinks, globalRefs, showAll = false)
   const shown = showAll || !cons.length ? records : cons;
 
   const rows = shown.map((r) => {
-    const fStr = present(r.frequency_ghz)
-      ? `${formatCompactNumber(r.frequency_ghz)} GHz`
-      : present(r.frequency_low_ghz) && present(r.frequency_high_ghz)
-        ? `${formatCompactNumber(r.frequency_low_ghz)}–${formatCompactNumber(r.frequency_high_ghz)} GHz`
-        : present(r.frequency_original_text)
-          ? esc(r.frequency_original_text)
-          : '—';
-    const refKey = r.primary_reference_key || splitList(r.reference_keys)[0];
-    const ep = r.time_iso || r.epoch_text || r.original_epoch_or_state || '—';
-
+    const sub = text => present(text) ? `<span class="sub-val">${esc(text)}</span>` : '';
+    const kind = prettyLabel((r.measurement_type || r.observable || '').replace(/^radio_/, ''));
+    const epoch = r.time_iso || r.epoch_text || r.original_epoch_or_state || '—';
+    const rms = present(r.image_rms_ujy_beam) ? `RMS ${Number(r.image_rms_ujy_beam)} µJy beam⁻¹` : '';
+    const confidence = present(r.limit_sigma) ? `${r.limit_sigma}σ` : '';
+    const status = r.publication_detection_status === 'compiled_value' ? 'Compilation only'
+      : r.publication_detection_status === 'reported_value' ? 'Reported value'
+      : prettyLabel(r.publication_detection_status || 'unknown');
+    const missing = r.availability === 'unavailable' ? prettyLabel(r.missing_reason) : '';
+    const association = r.independence_status === 'dependent_subset' ? 'Dependent subset' : '';
+    const relation = association || (r.relationship_role !== 'measurement' ? prettyLabel(r.relationship_role) : '');
     return `<tr id="science-radio-${esc(r.radio_record_id)}" tabindex="-1">
-      <td class="mono">${fStr}</td>
-      <td class="mono">${formatRadioFlux(r)}</td>
-      <td>${esc(prettyLabel(r.publication_detection_status || 'unknown'))}</td>
-      <td>${esc(r.rawdog_evidence_class || 'Unclassified')}</td>
-      <td>${esc(prettyLabel(r.censoring || 'unknown'))}</td>
-      <td class="mono">${formatRadioLnu(r)}</td>
-      <td>${esc(ep.length > 42 ? ep.slice(0, 41) + '…' : ep)}</td>
-      <td>${renderRefLink(refKey, refLinks, globalRefs)}</td>
+      <td data-radio="flux"><strong>${formatRadioFlux(r)}</strong>
+        ${sub(radioNativeUnits(r))}${sub(r.value_provenance === 'compilation' ? 'Compiled value' : '')}
+        ${sub([confidence, rms].filter(Boolean).join(' · '))}${sub(missing)}
+        ${sub(r.flux_uncertainty_convention || r.uncertainty_convention)}
+        <span class="sub-val">Lν (erg s⁻¹ Hz⁻¹)</span>${formatRadioLnu(r)}</td>
+      <td data-radio="setup"><b>${esc(r.telescope || '—')}</b><br>${radioBand(r)}${sub(epoch)}</td>
+      <td data-radio="status">${esc(kind)}${sub(status)}${sub(prettyLabel(r.censoring))}
+        ${sub(r.rawdog_evidence_class || 'Unclassified')}${sub(relation)}</td>
+      <td data-radio="refs">${radioReferences(r, refLinks, globalRefs)}</td>
+      <td data-radio="comparison">${radioCompilation(r, refLinks, globalRefs)}</td>
     </tr>`;
   }).join('');
 
-  return `<div class="mini-table-wrap"><table class="mini-table">
-    <thead><tr><th>Freq</th><th>Flux / Peak</th><th>Publication status</th><th>Catalog evidence</th><th>Bound</th><th>Lν (erg s⁻¹ Hz⁻¹)</th><th>Epoch / State</th><th>Ref</th></tr></thead>
+  return `<div class="mini-table-wrap"><table class="mini-table radio-measures">
+    <thead><tr><th>Flux / Peak</th><th>Instrument · GHz · Epoch</th><th>Measurement / Status</th><th>References</th><th>Ridder (2023) / Notes</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
+
 
 export function renderPolTable(records, refLinks, globalRefs, record) {
   const valid = records.filter((r) => r.availability !== 'unavailable');
@@ -773,7 +829,7 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
                 <td class="mono">${esc(m.measurement_id)}</td>
                 <td>${esc(m.parameter)}</td>
                 <td class="mono">${esc(m.limit_type === 'range' ? `${m.lower_bound}–${m.upper_bound}` : m.upper_bound && /upper/i.test(m.limit_type) ? `< ${m.upper_bound}` : m.value_numeric || m.value_text || '—')} ${esc(m.unit || '')}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
-                <td>${m.compilation_reference_key ? xrayRefs(m, refLinks, globalRefs) : renderRefLink(m.reference_key, refLinks, globalRefs)}</td>
+                <td>${m.ridder_radio_ref ? radioReferences(m, refLinks, globalRefs) : xrayRefs(m, refLinks, globalRefs)}</td>
               </tr>`).join('')}</tbody>
             </table></div>
           </details>`

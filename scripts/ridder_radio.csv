@@ -1,0 +1,60 @@
+table,row,printed_name,source_name,continuation,radio_record_id,measurement_id,band_cell,band_ghz,printed_cell,value_ujy,upper_limit,error_minus_ujy,error_plus_ujy,starred,ref_cell,radio_ref,printed_key,original_key,native_ghz,native_ujy,observation,note
+3,1,EQ Cet,EQ Cet,False,R0001,M00055,18-26.5,18-26.5,96 ± 30,96,False,30,30,False,2,2,Barrett+20,Barrett+20,20.06-22.108,96:30,15A-K,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,2,BS Tri,BS Tri,False,R0004,M00309,8-12,8-12,57 ± 9,57,False,9,9,False,2,2,Barrett+20,Barrett+20,7.964-10.012,57:9,15A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,3,EF Eri,EF Eri,False,R0005,M00422,8-12,8-12,87 ± 15,87,False,15,15,False,2,2,Barrett+20,Barrett+20,7.964-10.012,87:15,13B-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,4,UZ For,UZ For,False,R0006,M00558,4-8,4-8,78 ± 9,78,False,9,9,False,2,2,Barrett+20,Barrett+20,4.464-6.512,78:9,15A-C,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,5,RXJ0502.8+1624,RXJ0502.8+1624 (Tau 4),False,R0007,M00649,8-12,8-12,105 ± 32,105,False,32,32,False,2,2,Barrett+20,Barrett+20,7.964-10.012,105:32,15A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,6,LW Cam,LW Cam,False,R0008,M00786,8-12,8-12,50 ± 5*,50,False,5,5,True,2,2,Barrett+20,Barrett+20,7.928-12.024,50:4,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,7,VV Pup,VV Pup,False,R0009,M05358,8-12,8-12,79 ± 14,79,False,14,14,False,2,2,Barrett+20,Barrett+20,7.964-10.012,79:14,13B-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,8,FR Lyn,FR Lyn,False,R0010,M05457,8-12,8-12,28 ± 4,28,False,4,4,False,2,2,Barrett+20,Barrett+20,7.928-12.024,28:4,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,9,WX LMi,WX LMi,False,R0014,M01200,4-8,4-8,73 ± 12,73,False,12,12,False,2,2,Barrett+20,Barrett+20,4.464-6.512,73:12,15A-C,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,10,WX LMi,WX LMi,True,R0015,M01205,8-12,8-12,52 ± 14,52,False,14,14,False,.,2,Barrett+20,Barrett+20,7.964-10.012,52:14,15A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,11,ST LMi,ST LMi,False,R0016,M01290,8-12,8-12,153 ± 15*,153,False,15,15,True,2,2,Barrett+20,Barrett+20,7.964-10.012,153:12,13B-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,12,AR UMa,AR UMa,False,R0017,M01417,4-8,4-8,489 ± 49*,489,False,49,49,True,2,2,Barrett+20,Barrett+20,4.464-6.512,489:16,13B-C,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,13,AR UMa,AR UMa,True,R0019,M01429,18-26.5,18-26.5,317 ± 32*,317,False,32,32,True,.,2,Barrett+20,Barrett+20,20.06-22.108,317:30,13B-K,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,14,EU UMa,EU UMa,False,R0020,M01555,8-12,8-12,39 ± 5,39,False,5,5,False,2,2,Barrett+20,Barrett+20,7.928-12.024,39:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,15,V1043 Cen,V1043 Cen,False,R0021,M01675,8-12,8-12,20 ± 5,20,False,5,5,False,2,2,Barrett+20,Barrett+20,7.928-12.024,20:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,16,J1503-2207,J1503-2207,False,R0022,M01748,8-12,8-12,29 ± 5,29,False,5,5,False,2,2,Barrett+20,Barrett+20,7.928-12.024,29:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,17,BM CrB,BM CrB,False,R0023,M01883,8-12,8-12,43 ± 15,43,False,15,15,False,2,2,Barrett+20,Barrett+20,7.964-10.012,43:15,13B-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,18,MR Ser,MR Ser,False,R0024,M01978,4-8,4-8,239 ± 24*,239,False,24,24,True,2,2,Barrett+20,Barrett+20,4.464-6.512,239:17,13B-C,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,19,MR Ser,MR Ser,True,R0025,M01983,8-12,8-12,116 ± 15,116,False,15,15,False,.,2,Barrett+20,Barrett+20,7.964-10.012,116:15,13B-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,20,MQ Dra,MQ Dra,False,R0026,M02072,8-12,8-12,17 ± 4,17,False,4,4,False,2,2,Barrett+20,Barrett+20,7.928-12.024,17:4,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,21,AP CrB,AP CrB,False,R0027,M02171,8-12,8-12,24 ± 4,24,False,4,4,False,2,2,Barrett+20,Barrett+20,7.928-12.024,24:4,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,22,AR Sco,AR Sco,False,R0076,M07023,5.5,5.5,7000 +5000 / −2000,7000,False,2000,5000,False,11,11,Marsh+16,Marsh+16,5.5,?,ATCA-5.5,"Compiled range, not a Gaussian error. Marsh reports ATCA at 5.5 GHz. The precise statistic was not reproduced."
+3,23,V2400 Oph,V2400 Oph,False,R0045,M03240,2-4,2-4,640 ± 120,640,False,120,120,False,25,25,Ridder+23,Ridder+23,2-4,640:120,2018-02-05,VLASS measurement by the compilation authors (Table 2).
+3,24,V1007 Her,V1007 Her,False,R0029,M02368,8-12,8-12,38 ± 9,38,False,9,9,False,2,2,Barrett+20,Barrett+20,7.964-10.012,38:9,15A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,25,V1323 Her,V1323 Her,False,R0030,M02514,4-8,4-8,43 ± 9,43,False,9,9,False,2,2,Barrett+20,Barrett+20,4.464-6.512,43:9,15A-C,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,26,AM Her,AM Her,False,R0032,M02609,2-4,2-4,640 ± 120,640,False,120,120,False,25,25,Ridder+23,Ridder+23,2-4,640:120,2017-09-09,VLASS measurement by the compilation authors (Table 2).
+3,27,AM Her,AM Her,True,R0033,M02610,.,2-4,880 ± 150,880,False,150,150,False,.,25,Ridder+23,Ridder+23,2-4,880:150,2020-08-11,VLASS measurement by the compilation authors (Table 2).
+3,28,V1432 Aql,V1432 Aql,False,R0037,M02710,8-12,8-12,15 ± 5,15,False,5,5,False,2,2,Barrett+20,Barrett+20,7.928-12.024,15:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,29,J1955+0045,J1955+0045,False,R0038,M02798,8-12,8-12,79 ± 8*,79,False,8,8,True,2,2,Barrett+20,Barrett+20,7.928-12.024,79:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,30,AE Aqr,AE Aqr,False,M03042,M03042,4.9,4.9,7500 ± 750*,7500,False,750,750,True,1,1,Abada-Simon+93,Abada-Simon+93,4.9,?,VLA-4.9,Compiled statistic only. The five 4.9 GHz daily means in Abada-Simon Table 1 do not directly give 7.5 mJy.
+3,31,HU Aqr,HU Aqr,False,R0043,M05566,8-12,8-12,44 ± 13,44,False,13,13,False,2,2,Barrett+20,Barrett+20,7.928-12.024,44:13,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+3,32,V388 Peg,V388 Peg,False,R0044,M03127,8-12,8-12,34 ± 5,34,False,5,5,False,2,2,Barrett+20,Barrett+20,7.928-12.024,34:5,18A-X,Receiver band in compilation. Observing setup from Barrett §3.1.
+4,1,CM Phe,CM Phe,False,R0046,M05645,0.43-2.1,0.43-2.1,< 30,30,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<30,2019-06-29,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,2,RX And,RX And,False,R0047,M03339,8-12,8-12,19.6 ± 4.4,19.6,False,4.4,4.4,False,7,7,Coppejans+16,Coppejans+16,7.976-12.022,19.6:4.4,obs2/56970.35931,
+4,3,RX And,RX And,True,R0048,M03338,.,8-12,13.6 ± 3.2,13.6,False,3.2,3.2,False,.,7,Coppejans+16,Coppejans+16,7.976-12.022,13.6:3.2,obs1/56969.40396,
+4,4,TT Ari,TT Ari,False,R0049,M03458,4-8,4-8,39.6 ± 4.2,39.6,False,4.2,4.2,False,6,6,Coppejans+15,Coppejans+15,4.226-8.096,39.6:4.2,obs1/2014-04-02,
+4,5,TT Ari,TT Ari,True,R0050,M03464,.,4-8,240 ± 24*,240,False,24,24,True,.,6,Coppejans+15,Coppejans+15,4.226-8.096,239.1:5.5,obs2/2014-04-02,"Rounded compilation of the same image peak, with a raised uncertainty."
+4,6,IM Eri,IM Eri,False,R0051,M03591,0.43-2.1,0.43-2.1,99 ± 26,99,False,26,26,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,99:26,2019-03-30,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,7,V347 Pup,V347 Pup,False,R0052,M05779,0.43-2.1,0.43-2.1,< 30,30,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<30,2019-06-27,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,8,U Gem,U Gem,False,R0053,M05913,8-12,8-12,12.7 ± 2.8,12.7,False,2.8,2.8,False,7,7,Coppejans+16,Coppejans+16,7.976-12.022,12.7:2.8,obs1/57075.32906,
+4,9,YZ Cnc,YZ Cnc,False,R0054,M06019,8-12,8-12,17.4 ± 3.7,17.4,False,3.7,3.7,False,7,7,Coppejans+16,Coppejans+16,7.976-12.022,17.4:3.7,obs1/56984.28431,
+4,10,YZ Cnc,YZ Cnc,True,R0055,M06020,.,8-12,26.8 ± 5.2,26.8,False,5.2,5.2,False,.,7,Coppejans+16,Coppejans+16,7.976-12.022,26.8:5.2,obs2/56985.22726,
+4,11,IX Vel,IX Vel,False,R0056,M03710,0.43-2.1,0.43-2.1,< 42,42,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<42,2018-10-31,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,12,SU Uma,SU UMa,False,R0057,M06159,8-12,8-12,19.1 ± 4.9,19.1,False,4.9,4.9,False,7,7,Coppejans+16,Coppejans+16,7.976-12.022,19.1:4.9,obs3/57029.43229,
+4,13,SU Uma,SU UMa,True,R0058,M06152,.,8-12,58.1 ± 5.8*,58.1,False,5.8,5.8,True,.,7,Coppejans+16,Coppejans+16,7.976-12.022,58.1:5.7,obs2/57028.06830,
+4,14,Z Cam,Z Cam,False,R0059,M03832,8-12,8-12,25.0 ± 3.1,25.0,False,3.1,3.1,False,7,7,Coppejans+16,Coppejans+16,7.976-12.022,25.0:3.1,obs1/56986.11156,
+4,15,Z Cam,Z Cam,True,R0060,M03836,.,8-12,40.3 ± 5.2,40.3,False,5.2,5.2,False,.,7,Coppejans+16,Coppejans+16,7.976-12.022,40.3:5.2,obs2/56987.17184,
+4,16,RW Sex,RW Sex,False,R0061,M04006,0.86-1.7,0.86-1.7,233 ± 36,233,False,36,36,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,82:23,2019-03-31,Table 4 repeats the V603 Aql value. Hewitt Table 3 gives RW Sex 82 ± 23 µJy.
+4,17,RW Sex,RW Sex,True,R0063,M03993,4-8,4-8,26.8 ± 3.3,26.8,False,3.3,3.3,False,2,2,Barrett+20,Coppejans+15,4.226-8.096,26.8:3.3,obs2/2014-03-15,"Printed [2] appears interchanged with V603 Aql. Coppejans 2015 Table 3, observation 2 [6]."
+4,18,QS Vir,QS Vir,False,R0064,M06285,2-4,2-4,970 ± 160,970,False,160,160,False,25,25,Ridder+23,Ridder+23,2-4,970:160,2019-04-25,VLASS measurement by the compilation authors (Table 2).
+4,19,V1084 Her,V1084 Her,False,R0065,M04095,4-8,4-8,< 10.2 ± 3.4,10.2,True,3.4,3.4,False,6,6,Coppejans+15,Coppejans+15,4.226-8.096,<10.2,obs1/2014-03-22,The printed ±3.4 is the image RMS. The first epoch gives a 3σ upper limit.
+4,20,LS IV -08 3,LS IV -08 3,False,R0066,M06436,0.43-2.1,0.43-2.1,< 33,33,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<33,2019-03-29,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,21,V341 Ara,V341 Ara,False,R0067,M06546,0.43-2.1,0.43-2.1,< 27,27,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<27,2019-03-29,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,22,V603 Aql,V603 Aql,False,R0070,M04232,4-8,4-8,22 ± 3,22,False,3,3,False,6,6,Coppejans+15,Barrett+20,4.464-6.512,22:3,13B-C,"Printed [6] appears interchanged with RW Sex. Barrett Table 1, semester 13B [2]. Receiver band in compilation. Observing setup from Barrett §3.1."
+4,23,V603 Aql,V603 Aql,True,R0071,M04241,0.86-1.7,0.86-1.7,233 ± 36,233,False,36,36,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,233:36,2019-02-26,Hewitt confirms this flux for V603 Aql.
+4,24,V3885 Sgr,V3885 Sgr,False,R0072,M06688,0.43-2.1,0.43-2.1,256 ± 26*,256,False,26,26,True,10,10,Hewitt+20,Hewitt+20,0.856-1.712,256:25,2018-10-30,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,25,V5662 Sgr,V5662 Sgr,False,R0073,M06748,0.43-2.1,0.43-2.1,< 24,24,True,,,False,10,10,Hewitt+20,Hewitt+20,0.856-1.712,<24,2019-04-01,Printed band conflicts with 1.284 GHz center and 856 MHz total bandwidth (Hewitt §3).
+4,26,SS Cyg,SS Cyg,False,R0074,M06880,4.6,4.6,180 ± 20*,180,False,20,20,True,16,16,Russell+16,Russell+16,4.599,180:20,55325.47,Simultaneous pair at the X-ray peak. Star printed despite unchanged uncertainty. Russell excludes 1% systematic.
+4,27,SS Cyg,SS Cyg,True,R0075,M06866,.,4.6,810 ± 81*,810,False,81,81,True,.,16,Russell+16,Russell+16,4.599,810:30,55308.47,Simultaneous pair at the radio peak. Russell excludes 1% systematic.

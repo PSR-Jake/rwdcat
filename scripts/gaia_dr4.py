@@ -1,4 +1,5 @@
 """Build current RWDCat from a reviewed DR4 target list and non-Gaia observations."""
+from collections import Counter
 import argparse
 import csv
 import html as hmod
@@ -16,6 +17,7 @@ from astropy.coordinates import SkyCoord, FK5
 
 from phase_b.common import ROOT, BASELINE, PHASE, read_csv, read_json, index
 from phase_c import radio, xray
+import dr4_radio
 from phase_c.build import PHASE_C
 from build_phase_d import direct_route
 import build as plots
@@ -223,12 +225,20 @@ def cmd_row(base, d, g):
 def luminosities(distances):
     # Use the reviewed flux shapes, grouping and censoring from the observation catalog.
     radios = []
-    for row in read_csv(C / 'radio_luminosities.csv'):
+    ledger = index(read_csv(BASELINE / 'rawdog_measurements.csv'), 'measurement_id')
+    normalized = index(read_csv(B / 'radio_measurements.csv'), 'record_id')
+    inputs = read_csv(C / 'radio_luminosities.csv')
+    rows = [*dr4_radio.expanded(inputs), *dr4_radio.subsets(inputs)]
+    groups = Counter(r['observation_group_id'] for r in rows)
+    for row in rows:
+        row['rows_per_observation_group'] = str(groups[row['observation_group_id']])
         base = {k:v for k,v in row.items() if not k.startswith(('lnu_', 'nu_lnu_'))}
         for key in ('frequency_ghz', 'flux_error_minus_ujy', 'flux_error_plus_ujy',
                     *(f'flux_{shape}_ujy' for shape in radio.SHAPES)):
             base[key] = radio.field(base[key])
         d = distances[row['source_id']]
+        dr4_radio.review(base, ledger.get(base['primary_measurement_id'], {}),
+                         normalized.get(base['radio_record_id'], {}))
         if base['radio_record_id'] == 'R0077':
             base.update(
                 eligibility_status='eligible',
@@ -245,7 +255,6 @@ def luminosities(distances):
             base['quality_flags'] = '; '.join(filter(None, [base['quality_flags'], 'see_distance_qualification']))
         radios.append(radio.luminosity(base, d, 'preferred'))
 
-    ledger = index(read_csv(BASELINE / 'rawdog_measurements.csv'), 'measurement_id')
     policy = read_json(PHASE_C / 'xray_policy.json')
     xrays = xray.products(read_csv(B / 'xray_measurements.csv'), distances, ledger, policy)
     # Recover flux-based luminosities from the underlying, epoch-matched fluxes.
@@ -412,8 +421,12 @@ def build():
 
     radios, xrays, direct = rekey([radios, xrays, direct])
     pol = rekey(read_csv(B / 'polarization_measurements.csv'))
+    for row in pol:
+        dr4_radio.correct_epoch_and_band(row)
     for s in core:
         sid = s['source_id']
+        if s['source_name'] == 'IX Vel':
+            s.update(recorded_radio_observation_count='2', eligible_radio_group_count='2')
         eligible = [r for r in radios if r['source_id']==sid and r['eligibility_status']=='eligible']
         s.update(eligible_radio_luminosity_record_count=str(len(eligible)),
                  recommended_radio_representative_count=str(sum(

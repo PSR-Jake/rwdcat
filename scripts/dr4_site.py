@@ -2,6 +2,7 @@
 import json
 import re
 import dr4_xray as xr
+import dr4_radio
 
 from phase_b.common import ROOT, read_csv, read_json, index
 from build_phase_d import group_by, project, quantities, RADIO_FIELDS, POL_FIELDS, XRAY_FIELDS
@@ -37,6 +38,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     reference_rows = references(read_csv(ROOT / 'data/v1.0.4/rawdog_references.csv'))
     for ref in reference_rows:
         xr.review_reference(ref)
+        dr4_radio.review_reference(ref)
     by_key = index(reference_rows, 'key')
     ref_ids = {r['key']:r['id'] for r in reference_rows}
     for original, point in zip(core, cmd, strict=True):
@@ -141,6 +143,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
                 'public_property_group': 'X-ray flux or luminosity', 'evidence_label': 'Original source text checked',
             })
         assert xrays.keys() <= {m['measurement_id'] for m in ev['measurements']}
+        dr4_radio.ledger(ev['measurements'], ref_ids)
         extra = xr.extend_ledger(ev['measurements'], ref_ids)
         flux = list(xr.flux_rows(ev['measurements'], extra))
         lum = xr.luminosities(list(xrays.values()), ev['measurements'], extra, distances[sid])
@@ -165,6 +168,11 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
             for key in row['reference_key'].split(';'):
                 if key.strip() not in keys:
                     keys.append(key.strip())
+        for radio in grouped['radio'].get(sid, []):
+            for field in ('original_reference_key', 'compilation_reference_key', 'ridder_printed_key'):
+                key = radio[field]
+                if key and key not in keys:
+                    keys.append(key)
         ev['references'] = [by_key[k] for k in keys]
         ev['summary'] = summary
         ledger.extend(ev['measurements'])
@@ -194,10 +202,11 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
             }
         for key, group in grouped.items():
             bundle[key] = group.get(sid, [])
+        dr4_radio.sync(bundle)
         bundle.update(xray_flux=flux, xray=lum, adopted_distance=distances[sid], evidence=ev)
         save('sources/'+point['token']+'.json',bundle)
         for r in bundle['radio']:
-            compact['radio'].append({**project(r,RADIO_FIELDS),**quantities(r,('lnu_','nu_lnu_'))})
+            compact['radio'].append({**project(r,RADIO_FIELDS + ' original_reference_key compilation_reference_key related_radio_records telescope ridder_table ridder_row'),**quantities(r,('lnu_','nu_lnu_'))})
         for r in bundle['xray']:
             compact['xray'].append({**project(r,XRAY_FIELDS+" alternative_evaluation observation_group_id"),**quantities(r,('at_adopted_',))})
         compact['polarization'].extend(project(r,POL_FIELDS) for r in bundle['polarization'])
@@ -218,6 +227,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     links = {k:v for k,v in urls.items() if not OLD_GAIA.search(k + json.dumps(v))}
     links[xr.MO] = {'url':xr.MO_URL}
     links.update({key:{'url':url} for key,url in xr.REFERENCE_URLS.items()})
+    links.update({key:{'url':url} for key,url in dr4_radio.REFERENCE_URLS.items()})
     save('reference_links.json',dict(references=links))
     save('index.json',dict(systems=systems, references={k:v['url'] for k,v in links.items()}))
     save('coordinates.json',dict(systems=coords))

@@ -59,7 +59,7 @@ async page => {
   }
   await page.locator('[data-toggle-filter="xray"]').click();
   if (await sources.count() !== count.flags || errors.length) throw Error(JSON.stringify({count,errors}));
-  if (count.flags !== 58 || count.flux !== 260 || count.luminosity !== 77 || count.ledger !== 5420)
+  if (count.flags !== 58 || count.flux !== 260 || count.luminosity !== 77 || count.ledger !== 5422)
     throw Error(JSON.stringify(count));
   if (ridder.cells !== 90 || ridder.stars !== 28) throw Error(JSON.stringify(ridder));
   return { ...count, ridder };
