@@ -23,6 +23,8 @@ async page => {
     const flag = await button.locator('xpath=ancestor::tr').locator('[title^="X-ray records"]').count();
     await button.click();
     await page.locator('#drawer-flux-wrap').waitFor({ timeout: 6000 });
+    // Test default visibility before expanding any luminosity groups.
+    if (await page.locator('#drawer-flux-wrap tbody tr:visible').count() !== expectedById[id][0]) errors.push([id, 'hidden flux']);
     const toggle = page.locator('#toggle-all-xray');
     if (await toggle.count()) await toggle.click();
     const result = await page.locator('#drawer-body').evaluate(body => {
@@ -37,6 +39,10 @@ async page => {
         n.textContent.includes(label)).textContent.match(/\((\d+)/)[1]);
       if (expected('X-ray Fluxes') !== flux.length || expected('X-ray Luminosities') !== lum.length ||
           expected('Raw measurement ledger') !== ledgerCount) bad.push('counts');
+      if (rows.length && !body.querySelector('[data-band="xray"]')) bad.push('missing observation summary');
+      for (const r of lum) {
+        if (!/Published|Derived/.test(r.cells[0].innerText)) bad.push(r.id);
+      }
       const compiled = flux.filter(r => r.querySelector('[data-ref-role="compilation"]'));
       const stars = compiled.filter(r => r.querySelector('.ridder-star'));
       for (const row of compiled) {

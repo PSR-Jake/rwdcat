@@ -30,4 +30,19 @@ The 19 original keys and Ridder+23 were checked against article titles, scans an
 
 Each query returned the identified record. IX Vel's 2RXS entry is separate from its Ridder XMM pair. These checks cover published values, references and source identity. They do not reproduce spectral fits, absorption corrections or PIMMS conversions.
 
-Follow the [offline and Chrome checks](XRAY_AUDIT.md#repeat-the-checks). The independent comparison used the pre-edit PDF transcription and pre-edit catalogue snapshot. All 90 printed cells, including errors, bands, stars and ordered links, passed in the full tables. Chrome covered 59 systems, 58 flags, 260 fluxes, 77 numerical luminosities and 5,420 ledger entries. Numerical fields across the full flux table and ledger were unchanged. Two builds produced byte-identical files across the 85 DR4 outputs.
+## Verification history and display conventions
+
+* At the X-ray reference revision `258aa65`, the ledger contained 5,420 entries. The pre-edit PDF transcription and catalogue snapshot were checked against all 90 printed cells, including uncertainties, bands, stars and ordered links. Two builds produced identical bytes across 85 DR4 outputs.
+* The radio revision `73c74ac` brought the ledger to 5,422 entries. The current interface retains all 260 X-ray fluxes by default across 59 systems, including the 90 Ridder cells and their 28 stars. There are 58 X-ray flags and 77 numerical luminosity records after expanding grouped luminosities. Published and adopted-distance estimates share a row when both exist. Uncertainties stay with their respective estimates.
+* Follow the [offline and Chrome checks](XRAY_AUDIT.md#repeat-the-checks). Run `node scripts/check_site.mjs` for class membership, reference-distance plots, observation grouping and table assertions. The radio and X-ray browser checks exercise the same source sheets.
+
+### Reading counts
+
+Record counts cover all radio products or all numerical X-ray fluxes and luminosities. The raw ledger, the 143 conservative radio representatives and the luminosity display groups have different scopes. None gives a count of independent exposures.
+
+Expand the count summary to see the mapped record IDs. Within a source, numbered visits, LOFAR IDs, XMM ObsIDs and Einstein sequences identify visits. Other dated epochs or survey passes are reported separately. An epoch may span several exposures. Calendar/MJD conflicts, semester-only descriptions and unresolved stacks do not supply extra visits. Separate arrays may observe on the same day. These display counts do not change exported data.
+
+* GLEAM-X J0704−37 has two fluxes and eight luminosity records from one XMM epoch. Two burst windows, model choices and distance evaluations share that epoch.
+* QS Vir has an XMM epoch and three dated Swift epochs. M06344 and M06345 refer to those three Swift visits together. Survey and catalogue summaries do not add resolved visits.
+* YZ Cnc has Einstein IPC sequence 3354 and an XMM epoch. M06052 and M06053 share the XMM observation. Unresolved catalogue entries remain outside the count.
+* The J1912 eRASS1–4 stack maps to four passes. Repeated bands add no passes. The V1084 Her radio summary maps to both constituent dates. TT Ari has two explicitly distinguished visits on the same day.

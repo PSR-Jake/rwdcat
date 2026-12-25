@@ -1634,14 +1634,24 @@ tr:hover .copy-mini, .copy-mini:focus-visible { opacity: 1; }
 #download-radio, #download-xray, #tables-heading { scroll-margin-top: 5rem; }
 
 .source-drawer .xray-table { min-width: 34rem; table-layout: fixed; }
-.xray-table th:first-child { width: 28%; }
-.xray-table th:nth-child(2) { width: 21%; }
-.xray-table th:last-child { width: 19%; }
-.xray-table td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.xray-table th:first-child { width: 26%; }
+.xray-table th:nth-child(2) { width: 17%; }
+.xray-table th:nth-child(3) { width: 34%; }
+.xray-table th:last-child { width: 23%; }
+.xray-table td { overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
 .xray-adopted { border-top: 1px solid var(--line); margin-top: .4rem; padding-top: .35rem; }
-.xray-details { margin-top: .25rem; font-size: .72rem; }
-.xray-details summary { color: var(--muted); cursor: pointer; }
-.xray-details div { margin-top: .3rem; }
+.xray-adopted:first-child { border: 0; margin: 0; padding: 0; }
+.xray-table td.mono { white-space: normal; }
+.xray-details { margin-top: 0.22rem; font-size: 0.7rem; line-height: 1.4; color: var(--muted); }
+.xray-details summary { color: var(--muted); cursor: pointer; font-family: var(--font-mono); font-size: 0.68rem; }
+.xray-scroll-hint { display: none; }
+@media (max-width: 600px) {
+  .xray-scroll-hint { display: block; }
+}
+.observation-count { overflow-wrap: anywhere; margin: .4rem 0 .65rem; }
+.observation-count summary { font: inherit; color: var(--ink-secondary); }
+.xray-details summary:hover { color: var(--accent); }
+.xray-details div { margin-top: 0.22rem; color: var(--ink-secondary); }
 
 .source-drawer .radio-measures { min-width: 40rem; table-layout: fixed; }
 .radio-measures td { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }

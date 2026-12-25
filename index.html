@@ -108,8 +108,9 @@
         <div class="pill-bar" aria-label="Quick filters">
           <div class="pill-group" role="group" aria-label="System class">
             <button type="button" class="pill is-active" data-class-filter="">All</button>
-            <button type="button" class="pill" data-class-filter="magnetic_cv"><span class="dot dot-mcv"></span>mCV</button>
-            <button type="button" class="pill" data-class-filter="cataclysmic_variable"><span class="dot dot-cv"></span>CV</button>
+            <button type="button" class="pill" data-class-filter="cataclysmic_variable" title="All cataclysmic variables, including mCVs">All CVs</button>
+            <button type="button" class="pill" data-class-filter="magnetic_cv"><span class="dot dot-mcv"></span>mCVs</button>
+            <button type="button" class="pill" data-class-filter="other_cv" title="CVs without the mCV tag. Magnetism may be uncertain."><span class="dot dot-cv"></span>Other CVs</button>
             <button type="button" class="pill" data-class-filter="white_dwarf_pulsar"><span class="dot dot-wdp"></span>WD Pulsar</button>
             <button type="button" class="pill" data-class-filter="long_period_radio_transient"><span class="dot dot-lpt"></span>LPT</button>
           </div>
@@ -180,7 +181,7 @@
           <span><strong>●</strong> Established WD</span>
           <span><strong>○</strong> Inferred / proposed</span>
           <span class="legend-sep">·</span>
-          <span>Click any row for measurements &amp; links</span>
+          <span>rec = records, including limits. Open a row for visits and epochs.</span>
         </div>
       </div>
 
@@ -235,6 +236,10 @@
                 <option value="pulse">Pulse / burst</option>
               </select>
             </label>
+            <label class="inline-check" id="scatter-ref-wrap" hidden>
+              <input type="checkbox" id="scatter-ref" autocomplete="off">
+              Include reference-distance sources
+            </label>
             <label class="inline-check" id="scatter-sync-polars-wrap">
               <input type="checkbox" id="scatter-sync-polars">
               <span>Include synchronous polars (P<sub>spin</sub> = P<sub>orb</sub>)</span>
@@ -256,7 +261,7 @@
             <span class="legend-group">
               <span>● Established</span>
               <span>○ Inferred/proposed</span>
-              <span id="legend-sync-item" class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="3.4" fill="currentColor"/><circle r="5.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2,1.6"/></svg> Sync-inferred</span>
+              <span id="legend-sync-item" class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="3.4" fill="currentColor"/><circle r="5.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2,1.6"/></svg> <span id="legend-sync-label">Sync-inferred</span></span>
               <span id="legend-mukai-item" class="legend-item"><svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true"><circle r="3.2" fill="var(--muted)" fill-opacity="0.55"/></svg> Mukai confirmed IPs</span>
               <span id="legend-limit-item" class="legend-item">← X upper limit · ↓ Y upper limit</span>
             </span>
@@ -455,7 +460,9 @@ print(f"Loaded {len(systems)} systems and {len(radio)} radio rows.")</code></pre
           <h2>Quick Guide &amp; Key Conventions</h2>
           <ul class="guide-list">
             <li><strong>Literature-selected sample &amp; boundaries:</strong> Includes detections, marginal signals, and explicit upper limits (plus detached comparison binary QS Vir and candidate polar ASKAP J1448); CHIME/ILT J1634+44 was withdrawn in v1.0.2 pending secure WD-host evidence. Coverage is non-uniform.</li>
-            <li><strong>Overlapping classes:</strong> <code>mCV</code> is a subset of <code>CV</code>; other tags (<code>WD Pulsar</code>, <code>LPT</code>) can overlap without implying a single evolutionary track.</li>
+            <li><strong>Class filters &amp; tags:</strong> The All CVs filter includes mCVs. Other CVs selects CVs without an mCV tag. Their magnetism may be uncertain. Other tags can overlap. CSV export follows the catalogue selection. Enable Sync with catalog filters to apply it to figures.</li>
+            <li><strong>Measurement counts:</strong> One observation can yield multiple records. Source sheets separate identified visits from dated epochs without IDs. Counts cover radio products or numerical X-ray fluxes and luminosities only. Independent exposure totals may be unknown.</li>
+            <li><strong>Reference distances:</strong> The radio versus X-ray luminosity plot optionally includes ASKAP J144834−685644 at an assumed 1 kpc and GPM J071507−114153 at 3.6 kpc from YMW16. Both axes scale with distance squared. This option leaves the adopted distances and CSVs unchanged.</li>
             <li><strong>Host confidence:</strong> Filled markers (<strong>●</strong>) indicate an established WD host; open markers (<strong>○</strong>) mark inferred or proposed hosts.</li>
             <li><strong>Distinct clocks:</strong> Orbital (<code>P_orb</code>), WD spin (<code>P_spin</code>), radio recurrence (<code>P_rec</code>), and beat periods are stored separately and never conflated.</li>
             <li><strong>Coordinates:</strong> Table displays FK5/J2000 sexagesimal for observing convenience; ICRS J2017.5 Gaia positions are retained in the core CSV and sky map.</li>

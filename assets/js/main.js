@@ -7,7 +7,7 @@ import {
 } from './coords.js';
 import {
   esc, present, numOrNull, normalizeSearch, symbolMarkup, classTagsHtml,
-  formatCompactNumber, formatNumber, formatSci, formatMagneticField, selectedCSV,
+  matchesClassFilter, formatCompactNumber, formatNumber, formatSci, formatMagneticField, selectedCSV,
 } from './format.js';
 import { createDrawer } from './drawer.js';
 import { createFiguresController } from './figures.js';
@@ -138,7 +138,7 @@ function sortValue(item, key) {
     case 'distance': return s.distancePc;
     case 'porb': return s.porbH;
     case 'fast': return s.fastPeriod?.value ?? null;
-    case 'radio': return s.radioSummary.recordCount || s.obsCount;
+    case 'radio': return s.radioSummary.recordCount;
     case 'galactic': return s.gl;
     case 'pbeat': return s.pbeatS;
     case 'dr4': return s.gaia.id || null;
@@ -179,7 +179,7 @@ function applyFilters() {
       if (!sys.searchText.includes(qNorm) && !sys.searchCompact.includes(qCompact)) continue;
     }
 
-    if (state.classFilter && !sys.classes.includes(state.classFilter)) continue;
+    if (state.classFilter && !matchesClassFilter(sys, state.classFilter)) continue;
     if (state.toggles.established && sys.white_dwarf_host_confidence !== 'established') continue;
     if (state.toggles.radioDet && !sys.radioSummary.hasDetection) continue;
     if (state.toggles.xray && !sys.hasXray) continue;
@@ -233,20 +233,18 @@ function applyFilters() {
 
 function renderRadioCell(sys) {
   const rs = sys.radioSummary;
-  const obsLabel = rs.recordCount ? `${rs.recordCount} rec` : sys.obsCount ? `${sys.obsCount} obs` : '';
+  const obsLabel = `${rs.recordCount} rec`;
   const pill = rs.upperLimitsOnly
     ? '<span class="mini-pill pill-ul" title="Upper limits only">UL</span>'
     : rs.hasMarginal && !rs.hasDetection
       ? '<span class="mini-pill pill-ul" title="Marginal signal">Marg.</span>'
-      : obsLabel
-        ? `<span class="mini-pill pill-muted">${esc(obsLabel)}</span>`
-        : '';
-  return `<div class="radio-summary"><span class="radio-bands">${esc(rs.bandsText)}</span>${pill}</div>`;
+      : '';
+  return `<div class="radio-summary" title="Radio measurement records, including limits. See details for distinct epochs."><span class="radio-bands">${esc(rs.bandsText)}</span>${pill}<span class="mini-pill pill-muted">${esc(obsLabel)}</span></div>`;
 }
 
 function renderFlagsCell(sys) {
   const pills = [];
-  if (sys.hasXray) pills.push(`<span class="mini-pill pill-det" title="X-ray records including limits · ${Number(sys.available_xray_flux_record_count)} flux · ${Number(sys.available_xray_luminosity_record_count)} luminosity">X</span>`);
+  if (sys.hasXray) pills.push(`<span class="mini-pill pill-det" title="X-ray records including limits · ${Number(sys.available_xray_flux_record_count)} flux · ${Number(sys.available_xray_luminosity_record_count)} luminosity · not independent observation counts. See details for distinct epochs.">X</span>`);
   if (sys.hasPol) pills.push(`<span class="mini-pill pill-muted" title="${sys.polCount} polarization record${sys.polCount === 1 ? '' : 's'}">Pol</span>`);
   return pills.length ? `<div class="flag-pills">${pills.join('')}</div>` : '<span class="muted-sm">—</span>';
 }
@@ -351,7 +349,11 @@ function renderMeta() {
   // Active chips
   const chips = [];
   if (state.query) chips.push({ id: 'query', label: state.cone ? `Cone ${formatSeparation(state.coneRadiusArcmin)}` : `“${state.query}”` });
-  if (state.classFilter) chips.push({ id: 'class', label: state.classFilter.replaceAll('_', ' ') });
+  if (state.classFilter) {
+    const classLabel = { cataclysmic_variable: 'All CVs', magnetic_cv: 'mCVs', other_cv: 'Other CVs' }[state.classFilter]
+      || state.classFilter.replaceAll('_', ' ');
+    chips.push({ id: 'class', label: classLabel });
+  }
   if (state.toggles.established) chips.push({ id: 'toggle:established', label: 'Established WD' });
   if (state.toggles.radioDet) chips.push({ id: 'toggle:radioDet', label: 'Radio detection' });
   if (state.toggles.xray) chips.push({ id: 'toggle:xray', label: 'X-ray' });
@@ -366,6 +368,7 @@ function renderMeta() {
 }
 
 function resetAllFilters() {
+  figures?.resetRadioOptions();
   state.query = '';
   state.cone = null;
   state.classFilter = '';
@@ -633,6 +636,11 @@ async function init() {
     catalog = await loadCatalog();
     document.getElementById('header-stat').textContent = `${catalog.systems.length} systems`;
 
+    for (const button of document.querySelectorAll('[data-class-filter]')) {
+      const total = catalog.systems.filter(s => matchesClassFilter(s, button.dataset.classFilter)).length;
+      button.append(` (${total})`);
+      button.title = [button.title, 'Total before other filters'].filter(Boolean).join(' · ');
+    }
     const withDistance = catalog.systems.filter((s) => s.distancePc !== null).length;
     document.getElementById('distance-count').textContent = `${catalog.systems.length} systems · ${withDistance} adopted distances`;
 

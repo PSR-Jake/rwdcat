@@ -35,6 +35,15 @@ export function displayClasses(classificationLabels) {
   });
 }
 
+export function matchesClassFilter(sys, filter) {
+  if (!filter) return true;
+  const classes = Array.isArray(sys?.classes) ? sys.classes : splitList(sys?.classification_labels);
+  if (filter === 'other_cv') {
+    return classes.includes('cataclysmic_variable') && !classes.includes('magnetic_cv');
+  }
+  return classes.includes(filter);
+}
+
 export function primaryGroup(sys) {
   if (sys.sky?.display_group && CLASS_META[sys.sky.display_group]) return sys.sky.display_group;
   const codes = splitList(sys.classification_labels);

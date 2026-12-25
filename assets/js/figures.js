@@ -54,18 +54,36 @@ export const PRESETS = {
     yLabel: 'Radio spectral luminosity Lν (erg s⁻¹ Hz⁻¹)',
     xLabelSvg: 'X-ray luminosity L<tspan dy="3" font-size="9">X</tspan><tspan dy="-3"> (erg s⁻¹)</tspan>',
     yLabelSvg: 'Radio spectral luminosity L<tspan dy="3" font-size="9">ν</tspan><tspan dy="-3"> (erg s⁻¹ Hz⁻¹)</tspan>',
-    getPoint: (s, regime = 'all') => {
-      const lx = s.xraySummary.repLx;
+    getPoint: (s, regime = 'all', includeReference = false) => {
+      const lx = s.xraySummary?.repLx;
       const rSum = s.radioSummaries?.[regime] || s.radioSummary;
-      const lnu = rSum.repLnu;
-      if (lx === null || lnu === null || lx <= 0 || lnu <= 0) return null;
-      return {
-        x: lx,
-        y: lnu,
-        xUL: s.xraySummary.repLxIsUL, yUL: rSum.repLnuIsUL,
-        xFmt: `${s.xraySummary.repLxIsUL ? '< ' : ''}${formatSciPlain(lx)} erg/s`,
-        yFmt: `${rSum.repLnuIsUL ? '< ' : ''}${formatSciPlain(lnu)} erg/s/Hz`,
-      };
+      const lnu = rSum?.repLnu;
+      if (Number.isFinite(lx) && Number.isFinite(lnu) && lx > 0 && lnu > 0) {
+        return {
+          x: lx,
+          y: lnu,
+          xUL: s.xraySummary.repLxIsUL, yUL: rSum.repLnuIsUL,
+          xFmt: `${s.xraySummary.repLxIsUL ? '< ' : ''}${formatSciPlain(lx)} erg/s`,
+          yFmt: `${rSum.repLnuIsUL ? '< ' : ''}${formatSciPlain(lnu)} erg/s/Hz`,
+        };
+      }
+      const dRef = s.xraySummary?.refDistancePc;
+      const refLx = s.xraySummary?.refLx;
+      const refLnu1kpc = rSum?.refLnu1kpc;
+      if (includeReference && s.distancePc === null && dRef > 0 && refLx > 0 && refLnu1kpc > 0) {
+        const refLnu = refLnu1kpc * (dRef / 1000) ** 2;
+        const refNote = referenceBasis(s, dRef);
+        if (!refNote) return null;
+        return {
+          x: refLx,
+          y: refLnu,
+          xUL: s.xraySummary.refLxIsUL, yUL: rSum.refLnuIsUL,
+          refDistancePc: dRef,
+          xFmt: `${s.xraySummary.refLxIsUL ? '< ' : ''}${formatSciPlain(refLx)} erg/s (${refNote})`,
+          yFmt: `${rSum.refLnuIsUL ? '< ' : ''}${formatSciPlain(refLnu)} erg/s/Hz (${refNote})`,
+        };
+      }
+      return null;
     },
   },
   'dist-orb': {
@@ -145,6 +163,12 @@ function computeLogAxis(values, { hasUL = false, minSpan = 1.15 } = {}) {
         if (lv >= lo && lv <= hi && !major.some((t) => Math.abs(t.log - lv) < 1e-4)) {
           minor.push(lv);
         }
+      }
+    }
+  } else {
+    for (let e = eStart; e <= eEnd; e++) {
+      if (e >= lo && e <= hi && !major.some((t) => Math.abs(t.log - e) < 1e-4)) {
+        minor.push(e);
       }
     }
   }
@@ -265,8 +289,8 @@ function renderReferenceGuides(presetKey, xAxis, yAxis, mapX, mapY, pad, pw, ph)
       dash: '6,4',
       opacity: 0.55,
       width: 1.25,
-      t: 0.54,
-      dy: -8,
+      t: 0.38,
+      dy: -9,
     });
   } else if (presetKey === 'dist-orb') {
     const yTop = Math.max(pad.top, mapY(3.18));
@@ -331,9 +355,17 @@ export function limitMarker(xUL, yUL) {
   return { axes: '', path: '' };
 }
 
-function measurementNote(sys, kind, science, value, refLinks, regime = 'all') {
+function referenceBasis(sys, pc) {
+  if (sys.source_name === 'ASKAP J144834-685644' && pc === 1000) return 'assumed 1 kpc';
+  if (sys.source_name === 'GPM J071507-114153' && pc === 3600) return 'YMW16 3.6 kpc';
+  return '';
+}
+
+function measurementNote(sys, kind, science, value, refLinks, regime = 'all', refDistancePc = null) {
   const radio = kind === 'radio';
-  const pick = (radio ? (sys.radioSummaries?.[regime] || sys.radioSummary) : sys.xraySummary).representative;
+  const sum = radio ? (sys.radioSummaries?.[regime] || sys.radioSummary) : sys.xraySummary;
+  const pick = refDistancePc ? (sum.refRepresentative || sum.representative) : sum.representative;
+  if (!pick) return '<p>Measurement record unavailable.</p>';
   const row = science[kind].find(r => (radio ? r.radio_record_id : r.measurement_id) === pick.id);
   if (!row) return '<p>Measurement record unavailable.</p>';
   const band = radio
@@ -345,8 +377,19 @@ function measurementNote(sys, kind, science, value, refLinks, regime = 'all') {
     const url = refLinks[key]?.url;
     return url && /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(key)}</a>` : esc(key);
   });
+  const distNote = refDistancePc
+    ? `Reference distance: ${referenceBasis(sys, refDistancePc)} (no adopted Gaia distance; L ∝ d²)`
+    : '';
+  const metaParts = [
+    pick.method,
+    distNote,
+    !radio && row.instrument ? `Instrument: ${row.instrument}` : '',
+    `${radio ? 'Frequency' : 'Energy band'}: ${band || 'Not reported'}`,
+    epoch ? `Epoch: ${epoch}` : '',
+    row.emission_state ? `State: ${row.emission_state}` : '',
+  ].filter(Boolean);
   return `<p><strong>${radio ? 'Radio Lν' : 'X-ray L_X'}</strong> ${esc(value)} · <a href="${link}">${esc(pick.id)}</a><br>
-    ${esc(pick.method)} · ${radio ? 'Frequency' : 'Energy band'}: ${esc(band || 'Not reported')} · Epoch: ${esc(epoch || 'Not reported')} · State: ${esc(row.emission_state || 'Not reported')} · References: ${refs.join(', ') || 'Not reported'}</p>`;
+    ${metaParts.map((m) => esc(m)).join(' · ')} · References: ${refs.join(', ') || 'Not reported'}</p>`;
 }
 
 export function createFiguresController({ systems, mukaiIps = [], onSelectSource, onCopy }) {
@@ -354,6 +397,8 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
   const tooltip = document.getElementById('scatter-tooltip');
   const summaryEl = document.getElementById('scatter-summary');
   const presetSelect = document.getElementById('scatter-preset');
+  const refWrap = document.getElementById('scatter-ref-wrap');
+  const refCheckbox = document.getElementById('scatter-ref');
   const regimeWrap = document.getElementById('scatter-regime-wrap');
   const regimeSelect = document.getElementById('scatter-regime');
   const syncPolarsWrap = document.getElementById('scatter-sync-polars-wrap');
@@ -367,6 +412,7 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
 
   const detail = document.getElementById('scatter-detail');
   const legendSyncItem = document.getElementById('legend-sync-item');
+  const legendSyncLabel = document.getElementById('legend-sync-label');
   const legendMukaiItem = document.getElementById('legend-mukai-item');
   const legendLimitItem = document.getElementById('legend-limit-item');
   let detailRequest = 0;
@@ -387,6 +433,8 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
     clearSelection();
     const presetKey = presetSelect.value;
     const isRadioPreset = presetKey === 'lrad-lx' || presetKey === 'dist-lrad';
+    const canUseReference = presetKey === 'lrad-lx';
+    refWrap.hidden = !canUseReference;
     if (regimeWrap) regimeWrap.hidden = !isRadioPreset;
     if (syncPolarsWrap) syncPolarsWrap.hidden = presetKey !== 'spin-orb';
     const regime = isRadioPreset && regimeSelect ? regimeSelect.value : 'all';
@@ -396,12 +444,19 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
     const pool = activeSystems();
     const pts = [];
     for (const s of pool) {
-      const p = preset.getPoint(s, presetArg);
+      const p = preset.getPoint(s, presetArg, canUseReference && refCheckbox.checked);
       if (p && p.x > 0 && p.y > 0) pts.push({ sys: s, ...p });
     }
     const bgPts = presetKey === 'spin-orb' ? mukaiIps : [];
 
-    if (legendSyncItem) legendSyncItem.hidden = !pts.some((p) => p.syncInferred);
+    const hasSyncInferred = pts.some((p) => p.syncInferred);
+    const hasRefDist = pts.some((p) => p.refDistancePc);
+    if (legendSyncItem) {
+      legendSyncItem.hidden = !(hasSyncInferred || hasRefDist);
+      if (legendSyncLabel) {
+        legendSyncLabel.textContent = hasRefDist ? 'Reference distance (both axes ∝ d²)' : 'Sync-inferred';
+      }
+    }
     if (legendMukaiItem) legendMukaiItem.hidden = !bgPts.length;
     const hasXUL = pts.some((p) => p.xUL);
     const hasYUL = pts.some((p) => p.yUL);
@@ -498,16 +553,19 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
         <circle r="11" fill="transparent"/>
         <circle class="pt-focus" r="10.5" fill="none" stroke="${color}" stroke-width="1.6" stroke-opacity="0.55"/>
         ${marker.path ? `<path d="${marker.path}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
-        ${scatterShapeMarkup(grp, fill, color, Boolean(p.syncInferred))}
+        ${scatterShapeMarkup(grp, fill, color, Boolean(p.syncInferred || p.refDistancePc))}
       </g>`;
     });
 
     svg.innerHTML = markup;
     const assumedCount = presetKey === 'spin-orb' ? pts.filter((p) => p.assumedPolar).length : 0;
+    const refDistCount = presetKey === 'lrad-lx' ? pts.filter((p) => p.refDistancePc).length : 0;
     const bgSuffix = bgPts.length ? ` · ${bgPts.length} Mukai IPs in background` : '';
     summaryEl.textContent = (assumedCount > 0
       ? `${pts.length} of ${pool.length} systems plotted (${assumedCount} polar P_spin = P_orb assumed)`
-      : `${pts.length} of ${pool.length} systems ${pts.length === 1 ? 'has' : 'have'} both axes`) + bgSuffix;
+      : refDistCount > 0
+        ? `${pts.length} of ${pool.length} systems plotted (${refDistCount} at reference distance) · ${pts.filter(p => p.refDistancePc).map(p => p.sys.source_name + ' ' + referenceBasis(p.sys, p.refDistancePc)).join(' · ')}`
+        : `${pts.length} of ${pool.length} systems ${pts.length === 1 ? 'has' : 'have'} both axes`) + bgSuffix;
 
     const positionTip = (el) => {
       tooltip.hidden = false;
@@ -564,8 +622,8 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
         try {
           const { science, refLinks } = await loadSourceDetail(p.sys);
           if (request !== detailRequest) return;
-          detail.insertAdjacentHTML('beforeend', measurementNote(p.sys, 'radio', science, p.yFmt, refLinks, regime));
-          if (presetKey === 'lrad-lx') detail.insertAdjacentHTML('beforeend', measurementNote(p.sys, 'xray', science, p.xFmt, refLinks, regime));
+          detail.insertAdjacentHTML('beforeend', measurementNote(p.sys, 'radio', science, p.yFmt, refLinks, regime, p.refDistancePc));
+          if (presetKey === 'lrad-lx') detail.insertAdjacentHTML('beforeend', measurementNote(p.sys, 'xray', science, p.xFmt, refLinks, regime, p.refDistancePc));
           const copy = document.createElement('button');
           copy.className = 'btn btn-secondary btn-sm';
           copy.textContent = 'Copy measurement details';
@@ -633,6 +691,11 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
   skyObj?.addEventListener('load', () => bindSvgObject(skyObj));
   cmdObj?.addEventListener('load', () => bindSvgObject(cmdObj));
   presetSelect?.addEventListener('change', renderScatter);
+  function resetRadioOptions() {
+    refCheckbox.checked = false;
+    regimeSelect.value = 'all';
+  }
+  refCheckbox.addEventListener('change', renderScatter);
   regimeSelect?.addEventListener('change', renderScatter);
   syncPolarsCheckbox?.addEventListener('change', renderScatter);
   syncCheckbox?.addEventListener('change', () => {
@@ -652,5 +715,5 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
   bindSvgObject(cmdObj);
   renderScatter();
 
-  return { updateFilteredTokens, renderScatter, syncSvgPlots };
+  return { resetRadioOptions, updateFilteredTokens, renderScatter, syncSvgPlots };
 }

@@ -12,7 +12,7 @@ import {
   formatSeparation,
 } from '../assets/js/coords.js';
 import {
-  csvRows, selectedCSV, displayClasses, formatSci,
+  csvRows, selectedCSV, displayClasses, matchesClassFilter, formatSci,
   formatSubclassStatus, classTagsHtml,
 } from '../assets/js/format.js';
 
@@ -101,10 +101,10 @@ console.log(`PASS: coords, cone search, formatting, 59 source bundles, CSV expor
 
 // Exercise the same normalized records used by the source drawer.
 const {
-  renderRadioTable, formatXrayLum, renderXrayTable, selectKeyXrayRecords, renderPolTable,
+  renderRadioTable, formatXrayLum, renderXrayTable, renderXrayFlux, selectKeyXrayRecords, renderPolTable,
   shouldDefaultShowAllRadio, formatCoordsBar, groupReferences,
 } = await import('../assets/js/drawer.js');
-const { summarizeRadio } = await import('../assets/js/data.js');
+const { summarizeRadio, observationSummary } = await import('../assets/js/data.js');
 const checkedRows = new Map();
 const byToken = new Map();
 for (const sys of index.systems) {
@@ -272,6 +272,12 @@ try {
   assert.equal(catalog.systems.filter((s) => s.distancePc !== null).length, 56);
   const j1745 = catalog.systems.find((s) => s.source_name === 'ASKAP J174508.9-505149');
   assert.ok(j1745.classes.includes('cataclysmic_variable') && j1745.classes.includes('long_period_radio_transient'));
+  assert.equal(catalog.systems.filter((s) => matchesClassFilter(s, 'cataclysmic_variable')).length, 54);
+  assert.equal(catalog.systems.filter((s) => matchesClassFilter(s, 'other_cv')).length, 20);
+  assert.equal(catalog.systems.filter((s) => matchesClassFilter(s, 'magnetic_cv')).length, 34);
+  assert.equal(matchesClassFilter(j1745, 'other_cv'), false);
+  assert.equal(matchesClassFilter(j1745, 'magnetic_cv'), true);
+  assert.equal(matchesClassFilter(catalog.systems.find((s) => s.source_name === 'CM Phe'), 'cataclysmic_variable'), true);
   const qsVirCat = catalog.byId.get(qsVirSys.source_id);
   assert.match(classTagsHtml(qsVirCat), /Detached PCEB/);
   assert.equal(catalog.systems.find((s) => s.source_name === 'V1323 Her').porbH, 4.84584);
@@ -304,30 +310,84 @@ try {
   const contPoint = PRESETS['lrad-lx'].getPoint(ilt, 'continuum');
   assert.equal(contPoint, null, 'ILT only has pulse radio rows, so continuum filter should return null');
 
+  for (const [regime, standard, expanded] of [['all', 32, 34], ['continuum', 26, 27], ['pulse', 2, 4]]) {
+    const count = (include) => catalog.systems.filter(s => PRESETS['lrad-lx'].getPoint(s, regime, include)).length;
+    assert.equal(count(undefined), standard);
+    assert.equal(count(true), expanded);
+  }
+  // All 5 LPTs appear on lrad-lx (including ASKAP J1448 at fiducial 1 kpc and GPM J0715 at 3.6 kpc YMW16 ref)
+  const lpts = catalog.systems.filter(sys => sys.classes.includes('long_period_radio_transient') || sys.classes.includes('long_period_transient'));
+  assert.equal(lpts.length, 5);
+  const plottedLpts = lpts.map(sys => [sys.source_name, PRESETS['lrad-lx'].getPoint(sys, 'all', true)]).filter(([, p]) => p && p.x > 0 && p.y > 0);
+  assert.equal(plottedLpts.length, 5, 'All 5 LPTs should plot on Radio Lnu vs X-ray Lx');
+  const j1448Pt = PRESETS['lrad-lx'].getPoint(j1448Sys, 'all', true);
+  assert.equal(j1448Pt.refDistancePc, 1000);
+  assert.equal(j1448Pt.x, 3e30);
+  assert.equal(j1448Pt.xUL, false);
+  assert.equal(j1448Pt.yUL, false);
+  assert.equal(PRESETS['dist-lrad'].getPoint(j1448Sys), null, 'Reference-distance LPT must remain excluded from adopted-distance dist-lrad');
   const gpmSys = catalog.systems.find(sys => sys.source_name === 'GPM J071507-114153');
   assert.equal(gpmSys.hasXray, true);
   assert.equal(gpmSys.distancePc, null);
+  const gpmPt = PRESETS['lrad-lx'].getPoint(gpmSys, 'all', true);
+  assert.equal(gpmPt.refDistancePc, 3600);
+  assert.equal(gpmPt.x, 4.6e31);
+  assert.equal(gpmPt.xUL, true);
+  assert.equal(gpmPt.yUL, false);
+  assert.ok(gpmPt.y > 2.4e22 && gpmPt.y < 2.5e22);
+  assert.equal(PRESETS['lrad-lx'].getPoint(gpmSys, 'continuum', true), null, 'GPM J0715 only has pulse radio rows');
   const gpmXrayHtml = renderXrayTable(byToken.get(gpmSys.token).xray, {}, {});
   assert.match(gpmXrayHtml, /4\.6 × 10<sup>31<\/sup>/);
   assert.match(gpmXrayHtml, /3,600 pc \(published\)/);
   assert.match(gpmXrayHtml, /0\.5–10 keV/);
-  assert.match(gpmXrayHtml, /2025-04-17–27 \(Einstein Probe FXT\)/);
+  assert.match(gpmXrayHtml, /EP FXT/);
+  assert.match(gpmXrayHtml, /2025-04-17.*2025-04-20.*2025-04-27/);
   assert.match(gpmXrayHtml, /Absorbed power law/);
 
-  // Standardized X-ray table across all sources (unified columns, clean bands, key-row grouping)
+  // Standardized X-ray luminosity & flux tables across all sources (unified columns, clean bands, key-row grouping)
   const j1448XrayHtml = renderXrayTable(byToken.get(j1448Sys.token).xray, {}, {});
-  assert.match(j1448XrayHtml, /<th>L_X \(erg s⁻¹\)<\/th><th>Band<\/th><th>Epoch \/ State<\/th><th>Ref<\/th>/);
+  assert.match(j1448XrayHtml, /<th>L_X \(erg s⁻¹\)<\/th><th>Band<\/th><th>Instrument \/ State<\/th><th>Ref<\/th>/);
   assert.match(j1448XrayHtml, /≈ 3 × 10<sup>30<\/sup>/);
-  assert.match(j1448XrayHtml, /2024-07-31 \(XMM-Newton\)/);
+  assert.match(j1448XrayHtml, /2024-07-31/);
   assert.match(j1448XrayHtml, /Unabsorbed/);
+  const j1912XrayHtml = renderXrayTable(byToken.get(j1912Sys.token).xray, {}, {});
+  assert.match(j1912XrayHtml, /2022-09-17\/18/);
+  assert.doesNotMatch(j1912XrayHtml, /2022-09-17,\s*\/18/);
   const gleamKeyXray = selectKeyXrayRecords(byToken.get(gleamSys.token).xray, 'M04491');
   assert.equal(gleamKeyXray.length, 3, 'GLEAM-X 8 X-ray rows should collapse to 3 key observation groups by default');
   assert.ok(gleamKeyXray.some((r) => r.measurement_id === 'M04491'));
+  const gleamFluxHtml = renderXrayFlux(byToken.get(gleamSys.token).xray_flux, {}, {});
+  assert.match(gleamFluxHtml, /<th>F_X \(erg cm⁻² s⁻¹\)<\/th><th>Band<\/th><th>Instrument \/ State<\/th><th>Ref<\/th>/);
+  assert.match(gleamFluxHtml, /Power law \(Γ=2\)/);
+  assert.match(gleamFluxHtml, /Blackbody \(0\.3 keV\)/);
   const ssCygSys = catalog.systems.find((s) => s.source_name === 'SS Cyg');
   const ssCygXrayHtml = renderXrayTable(byToken.get(ssCygSys.token).xray, {}, {});
   assert.match(ssCygXrayHtml, /2–10 keV/);
   assert.match(ssCygXrayHtml, /2024 May quiescence/);
   assert.match(ssCygXrayHtml, /2024 June outburst/);
+  const bundleFor = name => byToken.get(catalog.systems.find(s => s.source_name === name).token);
+  for (const [name, radio, xray] of [
+    ['GLEAM-X J0704-37', 1, 1], ['QS Vir', 5, 4], ['YZ Cnc', 3, 2],
+    ['ASKAP J144834-685644', 5, 1], ['V1084 Her', 2, 1], ['TT Ari', 2, null], ['Z Cam', 3, 1], ['J191213.72-441045.1', 2, 5],
+  ]) {
+    const b = bundleFor(name);
+    assert.equal(observationSummary(b.radio, 'radio').visits.size, radio, name);
+    const rows = [...b.xray.filter(r => r.availability !== 'unavailable'), ...b.xray_flux];
+    if (xray !== null) assert.equal(observationSummary(rows, 'xray').visits.size, xray, name);
+  }
+  const qs = bundleFor('QS Vir');
+  const swift = observationSummary([...qs.xray, ...qs.xray_flux], 'xray');
+  assert.equal([...swift.visits.values()].filter(ids => ids.includes('M06345')).length, 3);
+  assert.equal(observationSummary(bundleFor('YZ Cnc').xray, 'xray').identified, 1);
+  assert.equal(observationSummary(bundleFor('GLEAM-X J0704-37').xray, 'xray').identified, 0);
+  assert.equal(observationSummary(bundleFor('V1084 Her').radio, 'radio').identified, 0);
+  for (const b of byToken.values()) {
+    const rendered = renderXrayFlux(b.xray_flux, {}, {});
+    assert.equal((rendered.match(/id="science-flux-/g) || []).length, b.xray_flux.length);
+  }
+  assert.match(renderXrayTable(bundleFor('ILT J1101+5521').xray, {}, {}), /1.0–1.6.*d\/504 pc/);
+  assert.match(renderXrayTable(bundleFor('SU UMa').xray, {}, {}), /260 pc.*[\s\S]*Gaia DR4/);
+  assert.equal((renderXrayFlux(bundleFor('AR UMa').xray_flux, {}, {}).match(/Likely Szkody/g) || []).length, 4);
 } finally {
   globalThis.fetch = nativeFetch;
 }

@@ -26,6 +26,9 @@ export function summarizeRadio(records, radioLabels = []) {
   let repLnuFreq = null;
   let repNuLnu = null;
   let representative = null;
+  let refLnu1kpc = null;
+  let refLnuIsUL = false;
+  let refRepresentative = null;
 
   // Prefer conservative representatives first, then all records
   const preferred = records.filter((r) => r.recommended_group_representative === 'True');
@@ -93,6 +96,34 @@ export function summarizeRadio(records, radioLabels = []) {
     }
   }
 
+  // Reference-distance (1 kpc) representative for systems without an adopted distance
+  const refUncensored = pool.filter((r) => r.censoring === 'none' && numOrNull(r.lnu_value_at_1kpc_erg_s_hz) !== null);
+  const refUncensoredAll = records.filter((r) => r.censoring === 'none' && numOrNull(r.lnu_value_at_1kpc_erg_s_hz) !== null);
+  const refDetSource = refUncensored.length ? refUncensored : refUncensoredAll;
+  if (refDetSource.length) {
+    const sorted = [...refDetSource].sort((a, b) => Number(a.lnu_value_at_1kpc_erg_s_hz) - Number(b.lnu_value_at_1kpc_erg_s_hz));
+    const pick = sorted[Math.floor(sorted.length / 2)];
+    refRepresentative = { id: pick.radio_record_id, method: "Middle ranked uncensored value scaled to the reference distance" };
+    refLnu1kpc = Number(pick.lnu_value_at_1kpc_erg_s_hz);
+    refLnuIsUL = false;
+  } else {
+    const refRanges = records.filter((r) => r.censoring === 'none' && numOrNull(r.lnu_range_low_at_1kpc_erg_s_hz) !== null && numOrNull(r.lnu_range_high_at_1kpc_erg_s_hz) !== null);
+    if (refRanges.length) {
+      const r = refRanges[0];
+      refRepresentative = { id: r.radio_record_id, method: "Geometric midpoint of the first available range scaled to the reference distance" };
+      refLnu1kpc = Math.sqrt(Number(r.lnu_range_low_at_1kpc_erg_s_hz) * Number(r.lnu_range_high_at_1kpc_erg_s_hz));
+      refLnuIsUL = false;
+    } else {
+      const refUls = records.filter((r) => r.censoring === 'upper_limit' && numOrNull(r.lnu_limit_at_1kpc_erg_s_hz) !== null);
+      if (refUls.length) {
+        const sorted = [...refUls].sort((a, b) => Number(a.lnu_limit_at_1kpc_erg_s_hz) - Number(b.lnu_limit_at_1kpc_erg_s_hz));
+        refRepresentative = { id: sorted[0].radio_record_id, method: "Tightest upper limit scaled to the reference distance" };
+        refLnu1kpc = Number(sorted[0].lnu_limit_at_1kpc_erg_s_hz);
+        refLnuIsUL = true;
+      }
+    }
+  }
+
   let bandsText = '—';
   if (freqs.length) {
     const fMin = Math.min(...freqs);
@@ -105,6 +136,7 @@ export function summarizeRadio(records, radioLabels = []) {
 
   return {
     representative,
+    refRepresentative,
     recordCount: records.length,
     conservativeCount: preferred.length,
     bandsText,
@@ -116,13 +148,79 @@ export function summarizeRadio(records, radioLabels = []) {
     repLnuIsUL,
     repLnuFreq,
     repNuLnu,
+    refLnu1kpc,
+    refLnuIsUL,
   };
+}
+
+// Per source, resolve visits from explicit IDs or identifiable epochs only.
+// Record IDs, luminosity groups and radio semester labels are not visit IDs.
+function radioVisits(r) {
+  const key = (r.observation_group_id || '').split('/').pop();
+  const epoch = r.epoch_text || '';
+  // Keep contradictory calendar/MJD entries in the table, outside the dated tally.
+  if (r.quality_flags?.includes('calendar_mjd_disagreement') || r.radio_record_id === 'M06891') return [];
+  if (r.radio_record_id === 'R0077') return ['2022-06-22', '2022-06-26'];
+  if (r.radio_record_id === 'v1084-vla-summary') return ['2014-03-22', '2014-03-31'];
+  if (['M04002-a', 'M04002-b'].includes(r.radio_record_id)) return ['2014-03-13', '2014-03-15'];
+  if (key === '2014-04-02' && r.source_name === 'TT Ari') {
+    const visit = epoch.match(/obs(?:ervation)? (1|2)/i)?.[1];
+    const number = visit || ({ R0049: 1, R0050: 2 })[r.radio_record_id];
+    return number ? [key + ' obs ' + number] : [];
+  }
+  if (r.source_name === 'Z Cam' && /^mjd5698[678]\./.test(key)) return ['obs' + (Number(key.slice(3, 8)) - 56985)]; // Z Cam bins
+  // Several arrays observed SS Cyg on the same day. Collapse bins within an array.
+  if (r.source_name === 'SS Cyg' && /^(?:mjd\d+|\d{4}-\d{2}-\d{2})/.test(key)) {
+    return [r.telescope + ' ' + key.split('.')[0]];
+  }
+  if (/^(?:L\d+|obs\d+|\d{4}-\d{2}-\d{2})$/.test(key)) return [key];
+  return [];
+}
+
+function xrayVisits(r) {
+  const epoch = r.original_epoch_or_state || r.epoch_or_state || '';
+  const inst = (r.instrument || '').replace(/^XMM-Newton.*/, 'XMM').replace(/^4XMM.*/, 'XMM');
+  if (!inst) return [];
+  // Same event seen in and out of eclipse, and three co-added Swift visits.
+  if (r.measurement_id === 'M06333') return ['XMM 2006-01-25'];
+  if (['M06344', 'M06345'].includes(r.measurement_id)) return ['2022-12-11', '2022-12-31', '2023-01-19'].map(day => 'Swift XRT ' + day);
+  if (r.measurement_id === 'M07152') return [1, 2, 3, 4].map(n => 'eROSITA eRASS' + n);
+  const sequence = epoch.match(/sequence (\d+)/i);
+  if (sequence) return [inst + ' sequence ' + sequence[1]];
+  const obs = epoch.match(/ObsIDs? (\d{10})(?: and (\d{10}))?/i);
+  if (obs) return obs.slice(1).filter(Boolean).map(id => inst + ' ' + id);
+  if (inst === 'XMM' && /^M072(?:59|6\d|70)$/.test(r.measurement_id) && epoch.includes('2024-07-31')) return ['XMM 0953011101'];
+  if (inst === 'XMM' && /^M044(?:8[89]|9\d)$/.test(r.measurement_id) && /^2023-11-(16|17)/.test(epoch)) return ['XMM 2023-11-16/17'];
+  if (/^eRASS[1-4]$/.test(epoch)) return ['eROSITA ' + epoch];
+  if (/combined|stack|aggregate| through | to |burst window/i.test(epoch)) return [];
+  const dates = epoch.match(/\b(?:19|20)\d\d-\d\d-\d\d\b/g) || [];
+  return dates.map(date => inst + ' ' + date);
+}
+
+export function observationSummary(rows, band) {
+  const visits = new Map();
+  const unresolved = [];
+  for (const row of rows) {
+    const keys = band === 'radio' ? radioVisits(row) : xrayVisits(row);
+    const id = row.radio_record_id || row.measurement_id;
+    if (!keys.length) unresolved.push(id);
+    for (const key of keys) {
+      if (!visits.has(key)) visits.set(key, []);
+      visits.get(key).push(id);
+    }
+  }
+  const identified = [...visits.keys()].filter(k => /^(?:L\d+|obs\d+|XMM \d{10}|.+ sequence \d+|.+ obs \d+)$/.test(k)).length;
+  return { visits, identified, unresolved };
 }
 
 function summarizeXray(records) {
   let repLx = null;
   let representative = null;
   let repLxIsUL = false;
+  let refLx = null;
+  let refLxIsUL = false;
+  let refDistancePc = null;
+  let refRepresentative = null;
   const available = records.filter((r) => r.availability !== 'unavailable' && r.alternative_evaluation !== 'true');
 
   const uncensored = available.filter((r) => r.censoring === 'none' && numOrNull(r.at_adopted_value_erg_s) !== null);
@@ -151,12 +249,41 @@ function summarizeXray(records) {
     }
   }
 
+  if (repLx === null) {
+    const refPool = available.filter(
+      (r) => r.withheld_reason === 'no_adopted_distance' && (numOrNull(r.normalization_distance_pc) ?? 0) > 0,
+    );
+    const refDet = refPool.filter((r) => r.censoring === 'none' && numOrNull(r.value) !== null);
+    if (refDet.length) {
+      const sorted = [...refDet].sort((a, b) => Number(a.value) - Number(b.value));
+      const pick = sorted[Math.floor(sorted.length / 2)];
+      refLx = Number(pick.value);
+      refLxIsUL = false;
+      refDistancePc = Number(pick.normalization_distance_pc);
+      refRepresentative = { id: pick.measurement_id, method: "Published luminosity at reference distance" };
+    } else {
+      const refUls = refPool.filter((r) => numOrNull(r.limit_value) !== null);
+      if (refUls.length) {
+        const sorted = [...refUls].sort((a, b) => Number(a.limit_value) - Number(b.limit_value));
+        const pick = sorted[0];
+        refLx = Number(pick.limit_value);
+        refLxIsUL = true;
+        refDistancePc = Number(pick.normalization_distance_pc);
+        refRepresentative = { id: pick.measurement_id, method: "Published upper limit at reference distance" };
+      }
+    }
+  }
+
   return {
     representative,
-    count: available.length,
+    refRepresentative,
+    count: records.filter((r) => r.availability !== 'unavailable').length,
     totalRecords: records.length,
     repLx,
     repLxIsUL,
+    refLx,
+    refLxIsUL,
+    refDistancePc,
   };
 }
 
@@ -260,7 +387,6 @@ export function loadCatalog() {
           precS: recS,
           pbeatS: numOrNull(s.preferred_spin_orbit_beat_period_s) ?? numOrNull(s.preferred_ip_beat_period_s),
           fastPeriod,
-          obsCount: numOrNull(s.recorded_radio_observation_count) || 0,
           hasRadio: s.has_radio_data === 'True' || rRows.length > 0,
           hasXray: s.has_xray_data === 'True' || xraySummary.count > 0,
           hasPol: polCount > 0,
