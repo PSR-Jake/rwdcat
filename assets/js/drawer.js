@@ -31,8 +31,9 @@ function renderRefLink(key, refLinks, globalRefs) {
 function radioNumber(value) {
   const n = numOrNull(value);
   if (n === null) return '—';
-  const compact = formatCompactNumber(n);
-  return Number(compact.replaceAll(',', '')) === n ? compact : String(n);
+  if (Number.isInteger(n)) return n.toLocaleString('en-US');
+  if (Math.abs(n) >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 3 });
+  return String(n);
 }
 
 function formatRadioFlux(r) {
@@ -117,6 +118,7 @@ function formatRadioLnu(r) {
 function formatDistPc(val) {
   const n = numOrNull(val);
   if (n === null) return String(val);
+  if (n >= 100) return Math.round(n).toLocaleString('en-US');
   if (Number.isInteger(n)) return n.toLocaleString('en-US');
   return formatCompactNumber(n);
 }
@@ -361,12 +363,13 @@ export function renderRadioTable(records, refLinks, globalRefs, showAll = false)
   if (!records.length) return '<p class="muted-sm">No normalized radio records available.</p>';
   const cons = records.filter((r) => r.recommended_group_representative === 'True');
   const shown = showAll || !cons.length ? records : cons;
+  const hasComparison = shown.some((r) => r.ridder_table || r.radio_note);
 
   const rows = shown.map((r) => {
     const sub = text => present(text) ? `<span class="sub-val">${esc(text)}</span>` : '';
     const kind = prettyLabel((r.measurement_type || r.observable || '').replace(/^radio_/, ''));
     const epoch = r.time_iso || r.epoch_text || r.original_epoch_or_state || '—';
-    const rms = present(r.image_rms_ujy_beam) ? `RMS ${Number(r.image_rms_ujy_beam)} µJy beam⁻¹` : '';
+    const rms = present(r.image_rms_ujy_beam) ? `RMS ${radioNumber(r.image_rms_ujy_beam)} µJy beam⁻¹` : '';
     const confidence = present(r.limit_sigma) ? `${r.limit_sigma}σ` : '';
     const status = r.publication_detection_status === 'compiled_value' ? 'Compilation only'
       : r.publication_detection_status === 'reported_value' ? 'Reported value'
@@ -374,22 +377,24 @@ export function renderRadioTable(records, refLinks, globalRefs, showAll = false)
     const missing = r.availability === 'unavailable' ? prettyLabel(r.missing_reason) : '';
     const association = r.independence_status === 'dependent_subset' ? 'Dependent subset' : '';
     const relation = association || (r.relationship_role !== 'measurement' ? prettyLabel(r.relationship_role) : '');
+    const uncConv = String(r.flux_uncertainty_convention || r.uncertainty_convention || '').trim();
+    const shortUnc = uncConv && uncConv.length <= 28 && !/not\s+(?:stated|specified|applicable)/i.test(uncConv) ? uncConv : '';
+    const fluxTitle = uncConv && !shortUnc ? ` title="${esc(uncConv)}"` : '';
     return `<tr id="science-radio-${esc(r.radio_record_id)}" tabindex="-1">
-      <td data-radio="flux"><strong>${formatRadioFlux(r)}</strong>
+      <td data-radio="flux"><strong${fluxTitle}>${formatRadioFlux(r)}</strong>
         ${sub(radioNativeUnits(r))}${sub(r.value_provenance === 'compilation' ? 'Compiled value' : '')}
-        ${sub([confidence, rms].filter(Boolean).join(' · '))}${sub(missing)}
-        ${sub(r.flux_uncertainty_convention || r.uncertainty_convention)}
+        ${sub([confidence, rms, shortUnc].filter(Boolean).join(' · '))}${sub(missing)}
         <span class="sub-val">Lν (erg s⁻¹ Hz⁻¹)</span>${formatRadioLnu(r)}</td>
       <td data-radio="setup"><b>${esc(r.telescope || '—')}</b><br>${radioBand(r)}${sub(epoch)}</td>
       <td data-radio="status">${esc(kind)}${sub(status)}${sub(prettyLabel(r.censoring))}
         ${sub(r.rawdog_evidence_class || 'Unclassified')}${sub(relation)}</td>
       <td data-radio="refs">${radioReferences(r, refLinks, globalRefs)}</td>
-      <td data-radio="comparison">${radioCompilation(r, refLinks, globalRefs)}</td>
+      ${hasComparison ? `<td data-radio="comparison">${radioCompilation(r, refLinks, globalRefs)}</td>` : ''}
     </tr>`;
   }).join('');
 
-  return `<div class="mini-table-wrap"><table class="mini-table radio-measures">
-    <thead><tr><th>Flux / Peak</th><th>Instrument · GHz · Epoch</th><th>Measurement / Status</th><th>References</th><th>Ridder (2023) / Notes</th></tr></thead>
+  return `<div class="mini-table-wrap"><table class="mini-table radio-measures${hasComparison ? '' : ' no-comparison'}">
+    <thead><tr><th>Flux / Peak</th><th>Instrument · GHz · Epoch</th><th>Measurement / Status</th><th>References</th>${hasComparison ? '<th>Ridder (2023) / Notes</th>' : ''}</tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -446,7 +451,7 @@ function formatXrayBand(r) {
     ? 'Unabsorbed'
     : r.absorption_convention === 'absorbed_observed' || r.absorption_convention === 'observed'
       ? 'Observed'
-      : 'Absorption unspecified';
+      : '';
   return `${esc(main)}${abs ? `<span class="sub-val">${esc(abs)}</span>` : ''}`;
 }
 
@@ -463,14 +468,60 @@ function formatFluxBand(r) {
     ? 'Unabsorbed'
     : r.absorption === 'observed' || r.absorption === 'absorbed_observed'
       ? 'Observed'
-      : 'Absorption unspecified';
+      : '';
   return `${esc(main)}${abs ? `<span class="sub-val">${esc(abs)}</span>` : ''}`;
 }
 
-function cleanXrayEpoch(text) {
-  // Retain all dates and qualifications, including uncertain state assignments.
-  return String(text || '').trim().replace(/^XMM-Newton (?=\d{4}-)/, '')
-    .replace(/^(\d{4}-\d{2}-\d{2}), (\d{4}-\d{2}-\d{2})$/, '$1 / $2');
+function cleanXrayEpoch(rawText, instrument = '') {
+  let raw = String(rawText || '').trim().replace(/\.$/, '');
+  if (!raw) return '';
+  if (
+    /^(?:non-simultaneous|catalog|archival|compiled|single detection|4xmm source|x-ray catalog|maximum-(?:x-ray|radio) point|rass(?: bsc| epoch|;)|rosat survey|erosita dr1; exact epoch)/i.test(raw) &&
+    !/\b(?:19|20)\d{2}(?:[-–]\d{2,4})?\b/.test(raw.replace(/with (?:19|20)\d{2}[A-Z]? radio/i, '').replace(/Voges et al\. \(1999\)/i, ''))
+  ) {
+    if (/maximum-x-ray/i.test(raw)) return 'Max X-ray catalog point';
+    if (/maximum-radio/i.test(raw)) return 'Max radio catalog point';
+    return 'Archival catalog';
+  }
+  raw = raw
+    .replace(/^2025-04-17,\s*2025-04-20,\s*2025-04-27\s*\(Einstein Probe FXT[^)]*\)$/i, '2025-04-17–27')
+    .replace(/^2025-04-17\s*\([^)]*\),\s*2025-04-20\s*\([^)]*\),\s*2025-04-27\s*\([^)]*\)$/i, '2025-04-17–27 (~9.5 ks)')
+    .replace(/^(\d{4}-\d{2}-\d{2})\s*\(XMM-Newton[^)]*\)$/i, '$1')
+    .replace(/^XMM-Newton EPIC-PN (\d{4}-\d{2}-\d{2})\/\d{4}-\d{2}-\d{2}$/i, '$1')
+    .replace(/^XMM-Newton observation starting (\d{4}-\d{2}-\d{2})(?:;.*)?$/i, '$1')
+    .replace(/^XMM ObsID \S+;\s*(\d{4}-\d{2}-\d{2})$/i, '$1')
+    .replace(/^ObsID \S+,\s*(.+)$/i, '$1')
+    .replace(/^XMM-Newton (\d{4}-\d{2}-\d{2}(?:\/\d{2})?)(?:,\s*(.+))?$/i, (_, d, rest) => (rest ? `${d}, ${rest}` : d))
+    .replace(/^XMM-Newton (.+)$/i, '$1')
+    .replace(/^(\d{4}-\d{2}-\d{2}), (\d{4}-\d{2}-\d{2})$/, '$1 / $2')
+    .replace(/^Rana et al\. observation set;\s*(?:[\d.–-]+\s*keV\s*)?(?:average(?:\s+phase row)?)$/i, 'Observation average')
+    .replace(/^(\d{4}-\d{2}-\d{2});\s*optical outburst onset\/X-ray quiescence$/i, '$1 (X-ray quiescence)')
+    .replace(/^Einstein Slew outburst (\d{4}-\d{2}-\d{2});.*$/i, '$1 outburst (high state)')
+    .replace(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}),\s*low state.*$/i, '$1–$2 (low state)')
+    .replace(/^(\d{4}-\d{2}-\d{2}) high state;.*$/i, '$1 (high state)')
+    .replace(/^Likely Szkody\+99 (?:RXTE )?(high|low) state;.*$/i, 'Szkody+99 ($1 state?)')
+    .replace(/^(?:Aggregate )?(?:Swift )?2SXPS(?: catalog source data;)?\s*(?:20\d{2}[-–]20\d{2})?.*$/i, (m) => {
+      const yr = m.match(/20\d{2}[-–]20\d{2}/);
+      return yr ? `${yr[0]} (multi-epoch)` : 'Multi-epoch catalog';
+    })
+    .replace(/^Non-simultaneous;\s*Swift catalog (20\d{2}[-–]20\d{2})$/i, '$1 (catalog)')
+    .replace(/;\s*non-simultaneous with.*$/i, '')
+    .replace(/;\s*different epoch from.*$/i, '')
+    .replace(/;\s*table itself does not repeat epoch$/i, '')
+    .replace(/^Input Saitou\+12 Suzaku (\d{4}-\d{2}-\d{2})$/i, '$1 (Suzaku)')
+    .replace(/^1994 ASCA high-state spectrum, later compilation$/i, '1994 high state')
+    .replace(/^eRASS1 first six survey months, completed June 2020$/i, 'eRASS1 (2020)')
+    .replace(/^4XMM-DR11 catalogue detections span (MJD [\d.–-]+);.*$/i, '$1')
+    .replace(/^4XMM-DR11 source \d+;\s*(MJD [\d.–-]+)$/i, '$1')
+    .replace(/^Swift archival data obtained (.+)$/i, '$1')
+    .replace(/;\s*[\d.–-]+\s*keV$/i, '')
+    .replace(/^combined$/i, 'Combined epochs')
+    .replace(/^sequence (\d+)$/i, 'Sequence $1');
+  if (instrument) {
+    const instPrefix = new RegExp(`^${instrument.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s:,-]+`, 'i');
+    raw = raw.replace(instPrefix, '');
+  }
+  return raw.length > 40 ? `${raw.slice(0, 39)}…` : raw;
 }
 
 function extractFluxModelTag(r) {
@@ -547,16 +598,110 @@ export function selectKeyXrayRecords(records, preferredId = null) {
   return picks;
 }
 
-function xrayErrors(minus, plus, digits = 4) {
+function instFamily(inst) {
+  const s = String(inst || '').toLowerCase();
+  if (s.includes('xmm') || s.includes('4xmm')) return 'xmm';
+  if (s.includes('swift') || s.includes('2sxps')) return 'swift';
+  if (s.includes('erosita')) return 'erosita';
+  if (s.includes('einstein')) return 'einstein';
+  if (s.includes('rosat')) return 'rosat';
+  if (s.includes('rxte')) return 'rxte';
+  if (s.includes('asca')) return 'asca';
+  return s || 'other';
+}
+
+function fluxBandScore(band) {
+  const b = String(band || '').toLowerCase();
+  if (b === '0.2-12' || b === '0.2-10' || b === '0.3-10' || b === '0.5-10') return 4;
+  if (b === '0.1-10' || b === '1-10' || b === '2-10' || b === '0.2-2.3' || b === '0.1-3.5') return 3;
+  if (b === 'bolometric' || b === '0.01-100') return 2;
+  return 1;
+}
+
+export function selectKeyXrayFluxes(records) {
+  if (records.length <= 4) return records;
+  const primary = records.filter((r) => r.check !== 'compilation');
+  const primaryFams = new Set(primary.map((r) => instFamily(r.instrument)));
+  let pool = primary.length
+    ? [...primary, ...records.filter((r) => r.check === 'compilation' && !/compilation/i.test(r.instrument || '') && !primaryFams.has(instFamily(r.instrument)))]
+    : [...records];
+
+  const hasErositaStack = pool.some((r) => instFamily(r.instrument) === 'erosita' && /stack/i.test(r.epoch_or_state || ''));
+  if (hasErositaStack) {
+    pool = pool.filter((r) => instFamily(r.instrument) !== 'erosita' || /stack/i.test(r.epoch_or_state || ''));
+  }
+
+  const xmmCatGroups = new Map();
+  for (const r of pool) {
+    if (/^4xmm/i.test(r.instrument || '')) {
+      const k = `${r.instrument}|${cleanXrayEpoch(r.epoch_or_state, r.instrument)}`;
+      if (!xmmCatGroups.has(k)) xmmCatGroups.set(k, []);
+      xmmCatGroups.get(k).push(r);
+    }
+  }
+  const keepXmmCat = new Set();
+  for (const grp of xmmCatGroups.values()) {
+    const best = [...grp].sort((a, b) => fluxBandScore(b.band) - fluxBandScore(a.band))[0];
+    keepXmmCat.add(best.measurement_id);
+  }
+  pool = pool.filter((r) => !/^4xmm/i.test(r.instrument || '') || keepXmmCat.has(r.measurement_id));
+
+  const byVariant = new Map();
+  for (const r of pool) {
+    const modelBase = (String(r.method || '').match(/XSPEC\s+([^;]+)/i)?.[1] || '').trim().toLowerCase();
+    const epKey = cleanXrayEpoch(r.epoch_or_state, r.instrument).toLowerCase();
+    const key = `${r.instrument}|${r.band}|${epKey}|${modelBase}`;
+    if (!byVariant.has(key)) byVariant.set(key, []);
+    byVariant.get(key).push(r);
+  }
+  let deduped = [];
+  for (const grp of byVariant.values()) {
+    const pick =
+      grp.find((r) => r.absorption === 'unabsorbed' && !/discrepancy|warning|printed corrected/i.test(r.note || '') && !/fixed NH/i.test(r.method || '')) ||
+      grp.find((r) => r.absorption === 'unabsorbed' && !/discrepancy|warning|printed corrected/i.test(r.note || '')) ||
+      grp.find((r) => r.absorption === 'observed') ||
+      grp[0];
+    deduped.push(pick);
+  }
+
+  if (deduped.length > 4) {
+    const byInstBand = new Map();
+    for (const r of deduped) {
+      const stateTag = (cleanXrayEpoch(r.epoch_or_state, r.instrument).match(/\b(quiescence|outburst|high state|low state|bright|faint|eclipse|intermediate)\b/i)?.[1] || '').toLowerCase();
+      const modelBase = (String(r.method || '').match(/XSPEC\s+([^;]+)/i)?.[1] || '').trim().toLowerCase();
+      const key = `${r.instrument}|${r.band}|${stateTag}|${modelBase}`;
+      if (!byInstBand.has(key)) byInstBand.set(key, []);
+      byInstBand.get(key).push(r);
+    }
+    deduped = [...byInstBand.values()].map((grp) => {
+      if (grp.length === 1) return grp[0];
+      const sorted = [...grp].sort((a, b) => (numOrNull(a.value) ?? numOrNull(a.upper) ?? 0) - (numOrNull(b.value) ?? numOrNull(b.upper) ?? 0));
+      return sorted[Math.floor(sorted.length / 2)];
+    });
+  }
+
+  return deduped.length && deduped.length < records.length ? deduped : records;
+}
+
+function xrayErrors(minus, plus, digits = 2) {
   if (!present(minus) && !present(plus)) return '';
   const m = numOrNull(minus);
   const p = numOrNull(plus);
   const fmt = (v) => formatSci(v, digits);
-  if (m !== null && p !== null && m === p) {
+  if (m !== null && p !== null && Math.abs(m - p) <= Math.max(m, p) * 1e-9) {
     return `<span class="sub-val">± ${fmt(m)}</span>`;
   }
   const error = [p !== null && `+${fmt(p)}`, m !== null && `−${fmt(m)}`].filter(Boolean).join(' / ');
   return error ? `<span class="sub-val">${error}</span>` : '';
+}
+
+function shortLimitTag(r) {
+  const conv = String(r.uncertainty_convention || '');
+  const cl = conv.match(/\b(\d{2}%\s*(?:CL|confidence))\b/i);
+  if (cl) return cl[1].replace(/confidence/i, 'CL');
+  const sig = conv.match(/\b(\d(?:\.\d)?\s*σ|\d(?:\.\d)?-?sigma)\b/i);
+  if (sig) return `${sig[1].replace(/-?sigma/i, 'σ')} limit`;
+  return '';
 }
 
 function xrayRefs(r, links, refs) {
@@ -579,6 +724,7 @@ function xrayNotes(r, extraLines = []) {
     r.review_note,
     r.method || r.original_method,
     r.assumption || r.original_assumption,
+    r.uncertainty_convention,
     r.withheld_reason && `Withheld: ${r.withheld_reason.replaceAll('_', ' ')}`,
     r.native_field && `Catalog field: ${r.native_field}`,
     r.input_flux_measurement_id && `From flux ${r.input_flux_measurement_id}`,
@@ -589,24 +735,26 @@ function xrayNotes(r, extraLines = []) {
   return `<details class="xray-details"><summary>${esc(r.measurement_id)}</summary>${body}</details>`;
 }
 
-export function renderXrayFlux(records, links, refs) {
+export function renderXrayFlux(records, links, refs, { showAll = true } = {}) {
   if (!records.length) return '<p class="muted-sm">No numerical X-ray flux recorded.</p>';
-  const rows = records.map((r) => {
-    const fmt = (v) => formatSci(v, 6);
+  const keyRows = selectKeyXrayFluxes(records);
+  const shown = showAll || keyRows.length === records.length ? records : keyRows;
+  const rows = shown.map((r) => {
+    const fmt = (v) => formatSci(v, 3);
     const value = r.kind === 'upper_limit' ? `&lt; ${fmt(r.upper)}`
       : r.kind === 'range' ? `${fmt(r.lower)}–${fmt(r.upper)}`
         : `${r.check === 'approximation' ? '≈ ' : ''}${fmt(r.value)}`;
-    const errHtml = xrayErrors(r.error_minus, r.error_plus);
-    const convention = r.uncertainty_convention;
+    const errHtml = xrayErrors(r.error_minus, r.error_plus, 2);
+    const limTag = r.kind === 'upper_limit' ? shortLimitTag(r) : '';
     const printed = r.ridder_printed_cell;
     const star = r.ridder_starred === 'true'
       ? '<sup class="ridder-star" title="Ridder et al. raised the uncertainty to the 10% minimum">*</sup>' : '';
     const display = printed ? esc(printed.replace(/\*$/, '')) + star : value + errHtml;
-    const origin = printed ? `<span class="sub-val">${r.check === 'paper' ? 'Original flux also in' : 'Compiled flux ·'} Ridder Table ${esc(r.ridder_table)}, row ${esc(r.ridder_row)}</span>` : '';
+    const origin = printed ? `<span class="sub-val">${r.check === 'paper' ? 'Also in' : 'Compiled ·'} Ridder Table ${esc(r.ridder_table)}, row ${esc(r.ridder_row)}</span>` : '';
     const extra = r.epoch_or_state && r.epoch_or_state !== cleanXrayEpoch(r.epoch_or_state, r.instrument)
       ? [`Epoch/state: ${r.epoch_or_state}`] : [];
     return `<tr id="science-flux-${esc(r.measurement_id)}" tabindex="-1">
-      <td class="mono">${display}${origin}${convention ? `<span class="sub-val">${esc(convention)}</span>` : ''}</td>
+      <td class="mono">${display}${origin}${limTag ? `<span class="sub-val">${esc(limTag)}</span>` : ''}</td>
       <td class="mono">${formatFluxBand(r)}</td>
       <td>${formatFluxContext(r)}${xrayNotes(r, extra)}</td>
       <td>${xrayRefs(r, links, refs)}</td></tr>`;
@@ -619,34 +767,53 @@ export function renderXrayFlux(records, links, refs) {
 function luminosityValues(r) {
   const derived = r.check === 'derived';
   const hasAdopted = Object.keys(r).some((k) => k.startsWith('at_adopted_') && present(r[k]));
-  const parts = [];
-  if (!derived) {
-    const published = { ...r, published_distance_pc: r.published_distance_pc || r.normalization_distance_pc,
-      value: r.value || r.normalization_value, limit_value: r.limit_value || r.normalization_limit_value };
-    for (const k of Object.keys(published)) if (k.startsWith('at_adopted_')) delete published[k];
-    const qualifier = r.approximate === 'true' && r.censoring !== 'none' ? ' · approximate' : '';
-    parts.push(`<span class="sub-val">Published${qualifier}</span>`);
-    if (present(r.normalization_limit_low)) {
-      parts.push(`&lt; ${formatSci(r.normalization_limit_low)} / &lt; ${formatSci(r.normalization_limit_high)}
-        <span class="sub-val">${esc(pubSubLabel(published))} · BB / PL</span><span class="sub-val">${esc(r.original_text)}</span>`);
-    } else {
-      parts.push(formatXrayLum(published, 5));
-    }
-    parts.push(xrayErrors(r.error_minus, r.error_plus));
-    if (r.uncertainty_convention) parts.push(`<span class="sub-val">${esc(r.uncertainty_convention)}</span>`);
-    if (present(r.normalization_distance_pc) && present(r.normalization_exponent) && !present(r.normalization_limit_low)) {
-      parts.push(`<span class="sub-val">∝ (d / ${esc(formatDistPc(r.normalization_distance_pc))} pc)<sup>${esc(r.normalization_exponent)}</sup></span>`);
-    }
-  }
+  const limTag = r.censoring === 'upper_limit' ? shortLimitTag(r) : '';
+  const published = {
+    ...r,
+    published_distance_pc: r.published_distance_pc || r.normalization_distance_pc,
+    value: r.value || r.normalization_value,
+    limit_value: r.limit_value || r.normalization_limit_value,
+  };
+  for (const k of Object.keys(published)) if (k.startsWith('at_adopted_')) delete published[k];
+
   if (hasAdopted) {
     const basis = r.distance_basis === 'geometric_posterior' ? 'Gaia DR4' : 'adopted SED';
     const method = r.rescaling_status === 'rescaled' ? 'd² scaling' : '4πd²F';
-    parts.push(`<div class="xray-adopted"><span class="sub-val">Derived</span>${formatXrayLum(r, 4)}
-      <span class="sub-val">${method} · ${basis} · ${esc(formatDistPc(r.preferred_distance_pc))} pc</span></div>`);
-    if (derived) parts.push(xrayErrors(r.error_minus, r.error_plus));
-    if (present(r.flux_only_error_minus_erg_s)) parts.push('Flux only', xrayErrors(r.flux_only_error_minus_erg_s, r.flux_only_error_plus_erg_s));
+    const distStr = present(r.preferred_distance_pc) ? ` · ${formatDistPc(r.preferred_distance_pc)} pc` : '';
+    let pubLine = '';
+    if (!derived) {
+      const pubDist = present(published.published_distance_pc) ? ` (${formatDistPc(published.published_distance_pc)} pc)` : '';
+      const pubVal = present(r.normalization_limit_low)
+        ? `&lt; ${formatSci(r.normalization_limit_low, 2)} / &lt; ${formatSci(r.normalization_limit_high, 2)}`
+        : formatXrayLum({ ...published, published_distance_pc: '', original_representation: '' }, 2).replace(/<span class="sub-val">[\s\S]*?<\/span>/g, '');
+      pubLine = `<span class="sub-val">Published: ${pubVal}${esc(pubDist)}</span>`;
+    }
+    const errHtml = derived
+      ? xrayErrors(r.error_minus, r.error_plus, 2)
+      : present(r.flux_only_error_minus_erg_s)
+        ? xrayErrors(r.flux_only_error_minus_erg_s, r.flux_only_error_plus_erg_s, 2)
+        : '';
+    return `${pubLine}<div class="xray-adopted"><strong>${formatXrayLum(r, 2)}</strong>${errHtml}<span class="sub-val">Derived · ${esc(`${basis}${distStr} (${method})${limTag ? ` · ${limTag}` : ''}`)}</span></div>`;
   }
-  return parts.join('') + (derived && r.uncertainty_convention ? `<span class="sub-val">${esc(r.uncertainty_convention)}</span>` : '');
+
+  const qualifier = r.approximate === 'true' && r.censoring !== 'none' ? ' · approx.' : '';
+  const main = present(r.normalization_limit_low)
+    ? `<strong>&lt; ${formatSci(r.normalization_limit_low, 2)} / &lt; ${formatSci(r.normalization_limit_high, 2)}</strong><span class="sub-val">Published${esc(qualifier)} · ${esc(pubSubLabel(published))} · BB / PL${limTag ? ` · ${esc(limTag)}` : ''}</span>`
+    : (() => {
+      const html = formatXrayLum(published, 2);
+      const splitIdx = html.indexOf('<span class="sub-val">');
+      if (splitIdx !== -1) {
+        const valPart = html.slice(0, splitIdx);
+        const subPart = html.slice(splitIdx)
+          .replace('<span class="sub-val">', `<span class="sub-val">Published${esc(qualifier)} · `)
+          .replace('</span>', `${limTag ? ` · ${esc(limTag)}` : ''}</span>`);
+        return `<strong>${valPart}</strong>${subPart}`;
+      }
+      const extra = `${qualifier}${limTag ? ` · ${limTag}` : ''}`;
+      return `<strong>${html}</strong><span class="sub-val">Published${esc(extra)}</span>`;
+    })();
+  const errHtml = xrayErrors(r.error_minus, r.error_plus, 2);
+  return `${main}${errHtml}`;
 }
 
 export function renderXrayTable(records, refLinks, globalRefs, record = null, { showAll = true, preferredId = null } = {}) {
@@ -655,10 +822,16 @@ export function renderXrayTable(records, refLinks, globalRefs, record = null, { 
   const keyRows = selectKeyXrayRecords(valid, preferredId);
   const shown = showAll || keyRows.length === valid.length ? valid : keyRows;
   const rows = shown.map((r) => {
+    const rawEp = (r.original_epoch_or_state || '').trim();
+    const extra = [
+      rawEp && rawEp !== cleanXrayEpoch(rawEp, r.instrument) ? `Epoch/state: ${rawEp}` : '',
+      r.original_text,
+      r.distance_uncertainty_convention,
+    ].filter(Boolean);
     return `<tr id="science-xray-${esc(r.measurement_id)}" tabindex="-1">
       <td class="mono">${luminosityValues(r)}</td>
       <td class="mono">${formatXrayBand(r)}</td>
-      <td>${formatXrayContext(r)}${xrayNotes(r, [r.original_text, r.distance_uncertainty_convention])}</td>
+      <td>${formatXrayContext(r)}${xrayNotes(r, extra)}</td>
       <td>${xrayRefs(r, refLinks, globalRefs)}</td>
     </tr>`;
   }).join('');
@@ -923,6 +1096,13 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         ? `Show ${keyXrayRecords.length} key record${keyXrayRecords.length === 1 ? '' : 's'}`
         : `Show all ${availXrayRecords.length} records (showing ${keyXrayRecords.length} key)`);
 
+      const keyXrayFlux = selectKeyXrayFluxes(xrayFlux);
+      const hasExtraFlux = keyXrayFlux.length > 0 && keyXrayFlux.length < xrayFlux.length;
+      let showingAllFlux = !hasExtraFlux;
+      const fluxToggleLabel = (all) => (all
+        ? `Show ${keyXrayFlux.length} key record${keyXrayFlux.length === 1 ? '' : 's'}`
+        : `Show all ${xrayFlux.length} records (showing ${keyXrayFlux.length} key)`);
+
       const xrayLumBlock = `
         <section class="drawer-section">
           <h3>
@@ -938,9 +1118,10 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         <section class="drawer-section">
           <h3>
             <span>X-ray Fluxes (${xrayFlux.length})</span>
+            ${hasExtraFlux ? `<button type="button" class="link-btn" id="toggle-all-flux">${fluxToggleLabel(showingAllFlux)}</button>` : ''}
           </h3>
           ${xrayFlux.some(r => r.ridder_starred === 'true') ? '<p class="muted-sm">* Ridder et al. raised the uncertainty to a 10% minimum. Values retain the printed rounding.</p>' : ''}
-          <div id="drawer-flux-wrap">${renderXrayFlux(xrayFlux, refLinks, globalRefs)}</div>
+          <div id="drawer-flux-wrap">${renderXrayFlux(xrayFlux, refLinks, globalRefs, { showAll: showingAllFlux })}</div>
         </section>`;
 
       bodyEl.innerHTML = `
@@ -1008,9 +1189,17 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
         toggleXrayBtn.textContent = xrayToggleLabel(showingAllXray);
       });
 
+      const toggleFluxBtn = document.getElementById('toggle-all-flux');
+      toggleFluxBtn?.addEventListener('click', () => {
+        showingAllFlux = !showingAllFlux;
+        document.getElementById('drawer-flux-wrap').innerHTML = renderXrayFlux(xrayFlux, refLinks, globalRefs, { showAll: showingAllFlux });
+        toggleFluxBtn.textContent = fluxToggleLabel(showingAllFlux);
+      });
+
       if (record) {
         if (!document.getElementById(record) && radioRecords.some(r => record === `science-radio-${r.radio_record_id}`)) toggleRadioBtn?.click();
         if (!document.getElementById(record) && xrayRecords.some(r => record === `science-xray-${r.measurement_id}`)) toggleXrayBtn?.click();
+        if (!document.getElementById(record) && xrayFlux.some(r => record === `science-flux-${r.measurement_id}`)) toggleFluxBtn?.click();
         const row = document.getElementById(record);
         if (row && bodyEl.contains(row) && row.matches('tr[id^="science-"]')) {
           row.classList.add('record-target');

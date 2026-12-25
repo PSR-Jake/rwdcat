@@ -33,7 +33,7 @@ Each query returned the identified record. IX Vel's 2RXS entry is separate from 
 ## Verification history and display conventions
 
 * At the X-ray reference revision `258aa65`, the ledger contained 5,420 entries. The pre-edit PDF transcription and catalogue snapshot were checked against all 90 printed cells, including uncertainties, bands, stars and ordered links. Two builds produced identical bytes across 85 DR4 outputs.
-* The radio revision `73c74ac` brought the ledger to 5,422 entries. The current interface retains all 260 X-ray fluxes by default across 59 systems, including the 90 Ridder cells and their 28 stars. There are 58 X-ray flags and 77 numerical luminosity records after expanding grouped luminosities. Published and adopted-distance estimates share a row when both exist. Uncertainties stay with their respective estimates.
+* The radio revision `73c74ac` brought the ledger to 5,422 entries. The interface provides all 260 X-ray fluxes across 59 systems (defaulting to key representative rows for dense >4-flux systems with a one-click toggle to reveal all records), including the 90 Ridder cells and their 28 stars. There are 58 X-ray flags and 77 numerical luminosity records after expanding grouped luminosities. Published and adopted-distance estimates share a row when both exist, with verbose error conventions tucked inside each row's expandable record details.
 * Follow the [offline and Chrome checks](XRAY_AUDIT.md#repeat-the-checks). Run `node scripts/check_site.mjs` for class membership, reference-distance plots, observation grouping and table assertions. The radio and X-ray browser checks exercise the same source sheets.
 
 ### Reading counts

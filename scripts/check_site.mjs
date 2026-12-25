@@ -101,7 +101,7 @@ console.log(`PASS: coords, cone search, formatting, 59 source bundles, CSV expor
 
 // Exercise the same normalized records used by the source drawer.
 const {
-  renderRadioTable, formatXrayLum, renderXrayTable, renderXrayFlux, selectKeyXrayRecords, renderPolTable,
+  renderRadioTable, formatXrayLum, renderXrayTable, renderXrayFlux, selectKeyXrayRecords, selectKeyXrayFluxes, renderPolTable,
   shouldDefaultShowAllRadio, formatCoordsBar, groupReferences,
 } = await import('../assets/js/drawer.js');
 const { summarizeRadio, observationSummary } = await import('../assets/js/data.js');
@@ -118,7 +118,7 @@ for (const sys of index.systems) {
 for (const [id, patterns] of [
   ['M03003', [/3,000–5,000 µJy/, /Unknown/, /Unclassified/, /Uncensored/]],
   ['M06850', [/&gt; 1,100 µJy/, /Lower limit/]],
-  ['M04481', [/&lt; 30.00 µJy beam⁻¹/, /Upper limit/]],
+  ['M04481', [/&lt; 30(?:\.00)? µJy beam⁻¹/, /Upper limit/]],
   ['R0002', [/Marginal reported signal/, /Detection/]],
   ['R0044', [/Secure reported detection/, /Detection/]],
   ['R0028', [/K \(~18-22; exact setup not listed\)/]],
@@ -385,6 +385,11 @@ try {
     const rendered = renderXrayFlux(b.xray_flux, {}, {});
     assert.equal((rendered.match(/id="science-flux-/g) || []).length, b.xray_flux.length);
   }
+  assert.equal(selectKeyXrayFluxes(bundleFor('ASKAP J144834-685644').xray_flux).length, 3);
+  assert.equal(selectKeyXrayFluxes(bundleFor('J191213.72-441045.1').xray_flux).length, 4);
+  assert.equal(selectKeyXrayFluxes(bundleFor('V1323 Her').xray_flux).length, 2);
+  assert.doesNotMatch(renderRadioTable(bundleFor('J191213.72-441045.1').radio, {}, {}), /Ridder \(2023\) \/ Notes/);
+  assert.match(renderRadioTable(bundleFor('V603 Aql').radio, {}, {}), /Ridder \(2023\) \/ Notes/);
   assert.match(renderXrayTable(bundleFor('ILT J1101+5521').xray, {}, {}), /1.0–1.6.*d\/504 pc/);
   assert.match(renderXrayTable(bundleFor('SU UMa').xray, {}, {}), /260 pc.*[\s\S]*Gaia DR4/);
   assert.equal((renderXrayFlux(bundleFor('AR UMa').xray_flux, {}, {}).match(/Likely Szkody/g) || []).length, 4);

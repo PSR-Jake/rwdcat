@@ -23,10 +23,11 @@ async page => {
     const flag = await button.locator('xpath=ancestor::tr').locator('[title^="X-ray records"]').count();
     await button.click();
     await page.locator('#drawer-flux-wrap').waitFor({ timeout: 6000 });
-    // Test default visibility before expanding any luminosity groups.
-    if (await page.locator('#drawer-flux-wrap tbody tr:visible').count() !== expectedById[id][0]) errors.push([id, 'hidden flux']);
     const toggle = page.locator('#toggle-all-xray');
     if (await toggle.count()) await toggle.click();
+    const fluxToggle = page.locator('#toggle-all-flux');
+    if (await fluxToggle.count()) await fluxToggle.click();
+    if (await page.locator('#drawer-flux-wrap tbody tr:visible').count() !== expectedById[id][0]) errors.push([id, 'hidden flux']);
     const result = await page.locator('#drawer-body').evaluate(body => {
       const flux = [...body.querySelectorAll('#drawer-flux-wrap tbody tr')];
       const lum = [...body.querySelectorAll('#drawer-xray-wrap tbody tr')];

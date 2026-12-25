@@ -56,4 +56,4 @@ playwright-cli run-code "$(cat scripts/check_xray_browser.js)"
 playwright-cli close
 ```
 
-Expected browser totals are 59 drawers, 58 flags, 260 fluxes, 77 luminosities and 5,420 ledger rows. Offline checks test data consistency, independent formulae and selected numerical anchors. Literature review and survey lookups were manual or external. No spectra, PIMMS conversions or event data were reprocessed. The review covers the listed records and identified omissions. It cannot establish completeness over all publications.
+Expected browser totals are 59 drawers, 58 flags, 260 fluxes, 77 luminosities and 5,422 ledger rows. Offline checks test data consistency, independent formulae and selected numerical anchors. Literature review and survey lookups were manual or external. No spectra, PIMMS conversions or event data were reprocessed. The review covers the listed records and identified omissions. It cannot establish completeness over all publications.
