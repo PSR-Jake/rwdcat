@@ -427,6 +427,8 @@ def build():
         sid = s['source_id']
         if s['source_name'] == 'IX Vel':
             s.update(recorded_radio_observation_count='2', eligible_radio_group_count='2')
+        if s['source_name'] == 'AR Sco':
+            s.update(eligible_radio_group_count='5')
         eligible = [r for r in radios if r['source_id']==sid and r['eligibility_status']=='eligible']
         s.update(eligible_radio_luminosity_record_count=str(len(eligible)),
                  recommended_radio_representative_count=str(sum(

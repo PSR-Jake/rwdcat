@@ -310,7 +310,7 @@ try {
   const contPoint = PRESETS['lrad-lx'].getPoint(ilt, 'continuum');
   assert.equal(contPoint, null, 'ILT only has pulse radio rows, so continuum filter should return null');
 
-  for (const [regime, standard, expanded] of [['all', 32, 34], ['continuum', 26, 27], ['pulse', 2, 4]]) {
+  for (const [regime, standard, expanded] of [['all', 32, 34], ['continuum', 27, 28], ['pulse', 2, 4]]) {
     const count = (include) => catalog.systems.filter(s => PRESETS['lrad-lx'].getPoint(s, regime, include)).length;
     assert.equal(count(undefined), standard);
     assert.equal(count(true), expanded);
@@ -393,6 +393,14 @@ try {
   assert.match(renderXrayTable(bundleFor('ILT J1101+5521').xray, {}, {}), /1.0–1.6.*d\/504 pc/);
   assert.match(renderXrayTable(bundleFor('SU UMa').xray, {}, {}), /260 pc.*[\s\S]*Gaia DR4/);
   assert.equal((renderXrayFlux(bundleFor('AR UMa').xray_flux, {}, {}).match(/Likely Szkody/g) || []).length, 4);
+  const arScoBundle = bundleFor('AR Sco');
+  const arScoXrayTable = renderXrayTable(arScoBundle.xray, {}, {});
+  assert.match(arScoXrayTable, /0\.15–12 keV/);
+  assert.match(arScoXrayTable, /Takata\+18_/);
+  const arScoRadioTable = renderRadioTable(arScoBundle.radio, {}, {});
+  assert.match(arScoRadioTable, /219\.609 GHz/);
+  assert.match(arScoRadioTable, /VLA \/ FIRST/);
+  assert.match(arScoRadioTable, /1\.4 GHz/);
 } finally {
   globalThis.fetch = nativeFetch;
 }

@@ -37,9 +37,9 @@ keys = dict(
         "Abada-Simon+93 Barrett+20 Coppejans+15 Coppejans+16 Hewitt+20 Marsh+16 Russell+16 Ridder+23".split(),
     )
 )
-assert len(products) == 382 and len(sample) == 143
+assert len(products) == 383 and len(sample) == 147
 assert sample == {i: r for i, r in products.items() if r["recommended_group_representative"] == "True"}
-assert len(ledger) == 5422
+assert len(ledger) == 5425
 assert {m["measurement_id"] for m in ledger.values() if m["ridder_radio_ref"]} == {
     c["measurement_id"] for c in cells
 }
@@ -128,6 +128,23 @@ for k, v in [("R0065", "10.2"), ("R0083", "11.4"), ("v1084-vla-summary", "7.8")]
     assert products[k]["limit_sigma"] == "3"
 assert products["v1084-vla-summary"]["related_radio_records"] == "R0065; R0083"
 assert not {"v1084-vla-summary", "M03473", "M03709"} & sample.keys()
+# AR Sco epoch resolution, 219.609 GHz SMA frequency, and archival FIRST 1.4 GHz detection.
+for rid, iso, in_sample in [
+    ("M07033", "2016-10-20", True),
+    ("M07034", "2016-10-20", False),
+    ("M07037", "2022-04-09", True),
+    ("M07040", "2022-05-16", True),
+]:
+    assert products[rid]["time_iso"] == iso and products[rid]["independence_status"] == "observation_context_identified"
+    assert (rid in sample) == in_sample
+assert products["M07033"]["observation_group_id"] == products["M07034"]["observation_group_id"]
+assert products["M07037"]["observation_group_id"] != products["M07040"]["observation_group_id"]
+number(products["M07037"]["frequency_ghz"], "219.609")
+assert products["M07037"]["frequency_scaled_status"] == "available" and products["M07037"]["nu_lnu_value_erg_s"]
+assert "marsh16-first-1p4ghz" in sample and products["marsh16-first-1p4ghz"]["telescope"] == "VLA / FIRST"
+number(products["marsh16-first-1p4ghz"]["flux_value_ujy"], "8000")
+number(products["marsh16-first-1p4ghz"]["flux_error_minus_ujy"], "300")
+number(products["marsh16-first-1p4ghz"]["frequency_ghz"], "1.4")
 for item in read(HERE / "radio_subsets.csv"):
     r = products[item["id"]]
     assert item["id"] not in sample and r["related_radio_records"] == item["parents"]

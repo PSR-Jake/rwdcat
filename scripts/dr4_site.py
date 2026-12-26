@@ -36,6 +36,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     systems, ledger = [], []
     distances = index(read_csv(out / 'adopted_distances.csv'), 'source_id')
     reference_rows = references(read_csv(ROOT / 'data/v1.0.4/rawdog_references.csv'))
+    xr.extend_references(reference_rows)
     for ref in reference_rows:
         xr.review_reference(ref)
         dr4_radio.review_reference(ref)

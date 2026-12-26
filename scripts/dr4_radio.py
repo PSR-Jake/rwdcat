@@ -41,6 +41,18 @@ COMPILED = {"R0076", "M03042"}
 REPEATS = {"M01987": "R0024", "M02802": "R0038"}
 STACK = "v1084-vla-summary"
 SECOND = "v1084-vla-obs2"
+FIRST_ARSCO = "marsh16-first-1p4ghz"
+FIRST_ARSCO_EPOCH = "Archival FIRST survey (epoch unspecified in Marsh+16)"
+FIRST_ARSCO_NOTE = (
+    "Printed as FIRST 1.4 GHz (8.0 ± 0.3 mJy) in Marsh+16 Extended Data Table 3 without an epoch; "
+    "Stanway+18 §2 notes archival 1.4 GHz NVSS flux is blended with a 3.49 ± 0.08 mJy neighbor 14.3″ away."
+)
+ARSCO_EPOCHS = {
+    "M07033": ("2016-10-20", "Marcote+17_ARSco", "True"),
+    "M07034": ("2016-10-20", "Marcote+17_ARSco", "False"),
+    "M07037": ("2022-04-09", "BarrettGurwell+25_ARSco", "True"),
+    "M07040": ("2022-05-16", "BarrettGurwell+25_ARSco", "True"),
+}
 IX_TIME = "2018-10-31T00:44:37.1Z"
 IX_EPOCH = "2018-10-31 00:44:37.1 UTC; 6246 s on source"
 PAIR = "2014-03-22 and 2014-03-31"
@@ -152,6 +164,37 @@ def ledger(rows, ids):
                     research_date="2026-12-24",
                 )
             )
+    if "M07023" in by_id:
+        rows.append(
+            {
+                **dict.fromkeys(rows[0], ""),
+                "source_id": by_id["M07023"]["source_id"],
+                "source_name": by_id["M07023"]["source_name"],
+                "parameter": "radio_flux_density",
+                "component": "system",
+                "value_numeric": "8.0",
+                "unit": "mJy",
+                "error_minus": "0.3",
+                "error_plus": "0.3",
+                "uncertainty_convention": "Reported archival survey uncertainty in Marsh+16 Extended Data Table 3",
+                "method": "Archival FIRST 1.4-GHz (21 cm) survey flux quoted in Marsh+16",
+                "assumption": FIRST_ARSCO_NOTE,
+                "epoch_or_state": FIRST_ARSCO_EPOCH,
+                "reference_key": "Marsh+16",
+                "reference_ids": ids["Marsh+16"],
+                "location": "Extended Data Table 3 and Methods",
+                "verification_status": "original_full_text_checked",
+                "research_date": "2026-12-25",
+                "is_derived": "false",
+                "adoption_reason": "Archival 1.4 GHz detection from Marsh+16 Extended Data Table 3.",
+                "measurement_id": FIRST_ARSCO,
+                "source_membership": "Member",
+                "public_property_group": "Radio flux density or pulse brightness",
+                "evidence_label": "Original source text checked",
+                "public_limit_label": "No limit flag",
+                "public_uncertainty_label": "Reported archival survey uncertainty in Marsh+16 Extended Data Table 3",
+            }
+        )
 
     for cell in CELLS.values():
         m = by_id.get(cell["measurement_id"])
@@ -172,10 +215,67 @@ def ledger(rows, ids):
 
 
 def expanded(rows):
-    """Promote the separate ATCA limit and add a dependent VLA summary."""
+    """Promote the separate ATCA limit, add a dependent VLA summary, resolve AR Sco epochs, and add FIRST 1.4 GHz."""
     for r in rows:
-        yield r
         key = r["radio_record_id"]
+        if key in ARSCO_EPOCHS:
+            iso, ref, rep = ARSCO_EPOCHS[key]
+            r = dict(
+                r,
+                time_iso=iso,
+                observation_context=iso,
+                observation_group_id=f"OBS:{r['source_id']}/{ref}/{iso}",
+                independence_status="observation_context_identified",
+                recommended_group_representative=rep,
+            )
+        yield r
+        if key == "R0076":
+            row = dict.fromkeys(r, "")
+            row.update(
+                product_id="RAD:" + FIRST_ARSCO,
+                record_id=FIRST_ARSCO,
+                radio_record_id=FIRST_ARSCO,
+                source_id=r["source_id"],
+                source_name=r["source_name"],
+                primary_measurement_id=FIRST_ARSCO,
+                input_measurement_ids=FIRST_ARSCO,
+                observation_id=FIRST_ARSCO,
+                equivalence_group_id="EQ:" + FIRST_ARSCO,
+                observation_context="FIRST-archival",
+                observation_group_id=f"OBS:{r['source_id']}/Marsh+16/FIRST",
+                relationship_role="measurement",
+                independence_status="observation_context_identified",
+                rows_per_observation_group="1",
+                primary_reference_key="Marsh+16",
+                reference_keys="Marsh+16",
+                evidence_location="Extended Data Table 3 and Methods",
+                observable="flux_density",
+                statistic="unspecified",
+                scope="continuum_image",
+                rawdog_evidence_class="Secure reported detection",
+                publication_detection_status="detection",
+                censoring="none",
+                conditional_limit="False",
+                eligibility_status="eligible",
+                frequency_ghz="1.4",
+                frequency_reference_type="stated_observing_frequency",
+                frequency_reference_source="Marsh+16",
+                frequency_evidence_location="Extended Data Table 3",
+                emission_category="continuum",
+                epoch_text=FIRST_ARSCO_EPOCH,
+                flux_value_ujy="8000.0",
+                flux_error_minus_ujy="300.0",
+                flux_error_plus_ujy="300.0",
+                flux_uncertainty_basis="original_convention",
+                flux_uncertainty_convention="Reported archival survey uncertainty in Marsh+16 Extended Data Table 3",
+                flux_uncertainty_representation="reported_offsets",
+                flux_origin="standardized_flux_density",
+                frequency_scaled_status="available",
+                method="isotropic_equivalent_4pi_d_squared_snu",
+                recommended_group_representative="True",
+            )
+            yield row
+            continue
         if key not in ("R0056", "R0065"):
             continue
         ix = key == "R0056"
@@ -237,6 +337,8 @@ def expanded(rows):
 
 
 def telescope(row, method):
+    if row["radio_record_id"] == FIRST_ARSCO:
+        return "VLA / FIRST"
     key = row["primary_reference_key"]
     if key.startswith(
         (
@@ -289,7 +391,6 @@ BAND_LABELS = {
     "5.5 GHz nominal": "M01439 M01441",
     "9 GHz nominal": "M01443 M01445",
     "21 GHz nominal": "M01447",
-    "219.609 GHz mean": "M07037",
     "C/X/K survey, no per-band limit": "M00783",
     "4.8 and 4.9 GHz, 128 MHz total": "M06685",
     "1.284 GHz center": "M06550",
@@ -398,6 +499,19 @@ def review(row, evidence, normalized):
             frequency_reference_type="reported",
             frequency_reference_source="Ridder+23",
             frequency_scaled_status="available",
+        )
+    if i == "M07037":
+        row.update(
+            frequency_ghz=219.609,
+            frequency_reference_type="stated_observing_frequency",
+            frequency_reference_source="BarrettGurwell+25_ARSco",
+            frequency_evidence_location="Table 1 and §3.1 (M07039)",
+            frequency_scaled_status="available",
+        )
+    if i == FIRST_ARSCO:
+        row.update(
+            value_provenance="original",
+            radio_note=FIRST_ARSCO_NOTE,
         )
     if row["primary_reference_key"] in ("Coppejans+15", "Coppejans+16") and not row["frequency_low_ghz"]:
         info = " ".join(evidence.get(k, "") for k in ("method", "value_text", "epoch_or_state", "location"))
@@ -527,6 +641,34 @@ def sync(bundle):
                 range_low="201.8",
                 range_high="251.9",
             )
+        if i == FIRST_ARSCO:
+            normalized[i] = dict(
+                record_id=i,
+                source_id=r["source_id"],
+                source_name=r["source_name"],
+                measurement_ids=i,
+                availability="available",
+                unit="uJy",
+                value=r["flux_value_ujy"],
+                standardized_error_minus=r["flux_error_minus_ujy"],
+                standardized_error_plus=r["flux_error_plus_ujy"],
+                original_unit="mJy",
+                original_value="8.0",
+                original_error_minus="0.3",
+                original_error_plus="0.3",
+                original_epoch_or_state=r["epoch_text"],
+                frequency_reference_ghz="1.4",
+                frequency_reference_type="stated_observing_frequency",
+                frequency_reference_source="Marsh+16",
+                frequency_evidence_location="Extended Data Table 3",
+                frequency_original_text="1.4",
+                reference_keys="Marsh+16",
+                publication_detection_status="detection",
+                censoring="none",
+                observable="flux_density",
+                original_reference_key="Marsh+16",
+                compilation_reference_key="",
+            )
         if i in SUBSETS:
             normalized[i] = dict(
                 record_id=i,
@@ -550,6 +692,21 @@ def sync(bundle):
             q.update(time_iso="", time_original_text=r["epoch_text"])
         if i == "M03042":
             q.update(frequency_original_text="4.9", frequency_reference_type="reported")
+        if i in ARSCO_EPOCHS:
+            q.update(
+                time_iso=r["time_iso"],
+                time_precision="calendar_date",
+                time_role="reported_epoch",
+                time_reference_keys=r["primary_reference_key"],
+            )
+            if i == "M07037":
+                q.update(
+                    frequency_reference_ghz="219.609",
+                    frequency_reference_type="stated_observing_frequency",
+                    frequency_reference_source="BarrettGurwell+25_ARSco",
+                    frequency_evidence_location="Table 1 and §3.1 (M07039)",
+                    frequency_original_text="219.609",
+                )
         if i in ("M03241", "M06286", "R0045"):
             q.update(frequency_reference_type="nominal_center")
         if i == "R0016":

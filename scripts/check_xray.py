@@ -30,13 +30,13 @@ systems = table("systems", "source_id")
 review = table("xray_flux_review", folder=ROOT / "scripts")
 flux = table("xray_fluxes")
 lum = table("xray_luminosities")
-assert len(systems) == 59 and len(flux) == 260 and len(lum) == 82
+assert len(systems) == 59 and len(flux) == 261 and len(lum) == 83
 assert review.keys() <= flux.keys() and not flux.keys() & lum.keys()
 assert ledger["M02733"]["parameter"] == "total_accretion_luminosity"
 assert not {"M02733", "M00239"} & lum.keys()
-assert Counter(r["kind"] for r in flux.values()) == dict(value=250, upper_limit=6, range=4)
+assert Counter(r["kind"] for r in flux.values()) == dict(value=251, upper_limit=6, range=4)
 assert Counter(r["rescaling_status"] for r in lum.values()) == dict(
-    rescaled=54, recomputed=5, existing_retained=2, withheld=16, unavailable=5
+    rescaled=54, recomputed=6, existing_retained=2, withheld=16, unavailable=5
 )
 html = (ROOT / "index.html").read_text()
 assert f"{len(systems)} rows · {len(next(iter(systems.values())))} cols" in html
@@ -136,8 +136,19 @@ for mid, v in {
     "ipc-10113-obs": 2.19e-11,
     "M06205": median([1.7, 1.9, 1.8, 1.8, 1.9, 1.8, 2.3]) * 1e-11,
     "M06207": median([2.8, 3.2, 3, 3.1, 3.2, 3, 3.9]) * 1e-11,
+    "takata18-xmm-fx": 3.2e-12,
 }.items():
     close(flux[mid]["value"], v)
+assert flux["takata18-xmm-fx"]["band"] == "0.15-12" and flux["takata18-xmm-fx"]["absorption"] == "unabsorbed"
+assert lum["M07053"]["energy_type"] == "unspecified"
+assert (
+    lum["takata18-xmm-lx"]["energy_type"] == "band_limited"
+    and lum["takata18-xmm-lx"]["energy_low_kev"] == "0.15"
+    and lum["takata18-xmm-lx"]["energy_high_kev"] == "12.0"
+    and lum["takata18-xmm-lx"]["absorption_convention"] == "unabsorbed"
+    and lum["takata18-xmm-lx"]["instrument"] == "XMM-Newton EPIC"
+    and lum["takata18-xmm-lx"]["rescaling_status"] == "recomputed"
+)
 assert lum["M03871"]["energy_low_kev"] == "2" and lum["M03871"]["energy_high_kev"] == "10"
 assert lum["M04373"]["absorption_convention"] == "unabsorbed"
 assert {mid for mid, r in lum.items() if r["alternative_evaluation"] == "true"} == {

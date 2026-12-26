@@ -1,7 +1,8 @@
 """Reviewed additions to the DR4 export. Legacy releases remain immutable."""
 
-from math import isclose
+from math import isclose, pi
 from phase_b.common import ROOT, read_csv, index
+from phase_c.radio import PC_CM
 from phase_c.xray import products
 
 FLUX_REVIEW = index(read_csv(ROOT / "scripts/xray_flux_review.csv"), "measurement_id")
@@ -27,6 +28,10 @@ REFERENCE_URLS = {
     for key, query in CATALOGUE_ROWS.items()
 }
 REFERENCE_URLS["Eracleous+91"] = "https://articles.adsabs.harvard.edu/pdf/1991ApJ...382..290E"
+TAKATA18 = "Takata+18_ARSco"
+TAKATA18_DOI = "10.3847/1538-4357/aaa23d"
+TAKATA18_URL = "https://doi.org/" + TAKATA18_DOI
+REFERENCE_URLS[TAKATA18] = TAKATA18_URL
 CORRECTED_DOIS = {"Still+01": "10.1086/338103", "Ramsay+04": "10.1111/j.1365-2966.2004.07242.x"}
 RIDDER_FIELDS = (
     "original_reference_key",
@@ -259,6 +264,67 @@ def additions(name):
                 parent=parent,
                 note="Marginal signal. Authors discuss non-detection and upper limits.",
             )
+    if name == "AR Sco":
+        common = dict(
+            reference=TAKATA18,
+            instrument="XMM-Newton EPIC",
+            band="0.15-12",
+            absorption="unabsorbed",
+            epoch="2016-09-19 (XMM-Newton ObsID 0783940101)",
+            location="Table 1 and §3.2 (3VMEKAL phase-averaged fit)",
+            time_iso="2016-09-19",
+        )
+        yield dict(
+            common,
+            mid="takata18-xmm-fx",
+            kind="flux",
+            value=3.2e-12,
+            minus=1e-13,
+            plus=1e-13,
+            error_convention="Table 1 spectral-fit uncertainty (confidence level unspecified)",
+            note="Three-temperature VMEKAL phase-averaged EPIC fit (NH = 3.4e20 cm^-2, kT = 8.0, 1.7, 0.6 keV); 2VMEKAL gives 3.2 ± 0.07 × 10^-12 erg cm^-2 s^-1.",
+        )
+        yield dict(
+            common,
+            mid="takata18-xmm-lx",
+            kind="luminosity",
+            value=None,
+            distance="",
+            parent="takata18-xmm-fx",
+            spectral_model="three-temperature VMEKAL",
+            energy_low="0.15",
+            energy_high="12.0",
+            direct_flux=True,
+            note="Direct 4pi d^2 F_X isotropic luminosity from Takata+18 3VMEKAL unabsorbed 0.15–12 keV flux at Gaia DR4 distance; paper quotes approximate ~4e30 erg s^-1 at 110 pc.",
+        )
+
+
+def extend_references(rows):
+    if any(r["key"] == TAKATA18 for r in rows):
+        return
+    rows.append(
+        {
+            **dict.fromkeys(rows[0], ""),
+            "id": "673",
+            "key": TAKATA18,
+            "short_citation": "Takata et al. (2018)",
+            "doi": TAKATA18_DOI,
+            "download_url": "https://arxiv.org/abs/1712.06341",
+            "status": "original_full_text_checked_local_pdf",
+            "note": "XMM-Newton EPIC (ObsID 0783940101, 2016-09-19, ~39 ks) spectral analysis checked in Table 1 and §3.2 (arXiv:1712.06341). Phase-averaged 3VMEKAL unabsorbed 0.15–12 keV flux 3.2 ± 0.1 × 10^-12 erg cm^-2 s^-1.",
+            "full_citation": "Takata, J., Hu, C.-P., Lin, L. C. C., Tam, P. H. T., Pal, P. S., Hui, C. Y., Kong, A. K. H., & Cheng, K. S. 2018, A Non-thermal Pulsed X-Ray Emission of AR Scorpii, ApJ, 853, 106.",
+            "ads_bibcode": "2018ApJ...853..106T",
+            "stable_link": TAKATA18_URL,
+            "verification_status": "original_text_checked",
+            "research_date": "2026-12-25",
+            "original_download_url": "https://arxiv.org/abs/1712.06341",
+            "original_stable_link": TAKATA18_URL,
+            "original_doi": TAKATA18_DOI,
+            "public_reference_url": TAKATA18_URL,
+            "public_reference_link_role": "stable link",
+            "public_reference_link_status": "Checked 2026-12-25",
+        }
+    )
 
 
 def review_reference(row):
@@ -271,7 +337,7 @@ def review_reference(row):
             public_reference_url="https://doi.org/" + doi,
             release_link_repair_note="DOI corrected against journal title, volume and page.",
         )
-    if key in REFERENCE_URLS:
+    if key in REFERENCE_URLS and key != TAKATA18:
         url = REFERENCE_URLS[key]
         row.update(
             download_url=url,
@@ -318,9 +384,14 @@ def extend_ledger(rows, ids):
     for item in additions(name):
         mid, kind, ref = item["mid"], item["kind"], item["reference"]
         extra[mid] = item
-        error = "Fit and counting errors, excluding calibration and distance" if "minus" in item else ""
+        error = item.get(
+            "error_convention",
+            "Fit and counting errors, excluding calibration and distance" if "minus" in item else "",
+        )
         if mid == "qsvir-rass-lx":
             error = "Quoted uncertainty, confidence unspecified"
+        if item.get("direct_flux"):
+            error = "Flux-only errors and distance-only endpoints reported separately"
         rows.append(
             {
                 **dict.fromkeys(rows[0], ""),
@@ -348,9 +419,10 @@ def extend_ledger(rows, ids):
                 "assumption": item.get("note", "")
                 + (" Published at %s pc." % item["distance"] if item.get("distance") else ""),
                 "verification_status": "original_table_or_text_checked",
-                "research_date": "2026-12-23",
+                "research_date": "2026-12-25" if ref == TAKATA18 else "2026-12-23",
                 "source_membership": "Member",
-                "is_derived": "no",
+                "is_derived": "yes" if item.get("direct_flux") else "no",
+                "derived_from": (item["parent"] + " and D:" + sid) if item.get("direct_flux") else "",
                 "public_property_group": "X-ray " + kind,
                 "evidence_label": "Original source text checked",
                 "public_limit_label": "No limit flag",
@@ -740,8 +812,10 @@ def luminosities(old, rows, extra, distance):
             )
         band = item["band"]
         lo, hi = band.split("-") if "-" in band else ("", "")
+        lo = item.get("energy_low", lo)
+        hi = item.get("energy_high", hi)
         unit_log = m["unit"].startswith("log10")
-        value = number(10 ** float(m["value_numeric"])) if unit_log else m["value_numeric"]
+        value = number(10 ** float(m["value_numeric"])) if (unit_log and m["value_numeric"]) else m["value_numeric"]
         raw = dict.fromkeys(
             (
                 "existing_distance_input_pc",
@@ -771,7 +845,7 @@ def luminosities(old, rows, extra, distance):
             original_error_minus=m["error_minus"],
             original_error_plus=m["error_plus"],
             original_representation="log10" if unit_log else "linear",
-            original_is_derived="no",
+            original_is_derived=m["is_derived"],
             reference_keys=m["reference_key"],
             evidence_location=m["location"],
             instrument=item["instrument"],
@@ -793,8 +867,14 @@ def luminosities(old, rows, extra, distance):
             approximate=str(item.get("approx", False)).lower(),
             input_flux_measurement_id=item.get("parent", ""),
             review_note=item.get("note", ""),
-            check="abstract" if mid == "M03123" else "paper",
+            check="derived" if item.get("direct_flux") else ("abstract" if mid == "M03123" else "paper"),
         )
+        if item.get("direct_flux"):
+            raw.update(
+                time_original_text=m["epoch_or_state"],
+                time_iso=item.get("time_iso", ""),
+                spectral_model=item.get("spectral_model", ""),
+            )
         # No automatic evaluation for marginal detections or unverified normalizations.
         policy = dict(
             distance_square_compatible=[mid],
@@ -812,7 +892,47 @@ def luminosities(old, rows, extra, distance):
                 normalization_distance_pc="100",
                 record_kind="distance_normalization",
             )
-        result.extend(products([raw], {sid: d}, ledger, policy))
+        produced = products([raw], {sid: d}, ledger, policy)
+        if item.get("direct_flux"):
+            flux = ledger[item["parent"]]
+            fval = float(flux["value_numeric"])
+            out = produced[0]
+            for key in list(out):
+                if key.startswith(("original_", "existing_distance_input_")) and key not in (
+                    "original_epoch_or_state",
+                    "original_method",
+                    "original_assumption",
+                ):
+                    out[key] = ""
+            out.update(
+                value="",
+                published_distance_pc="",
+                distance_role="preferred",
+                derivation_route="direct_4pi_d_squared_flux",
+                related_flux_measurement_id=flux["measurement_id"],
+                input_flux_measurement_id=flux["measurement_id"],
+                rescaling_status="recomputed",
+                rescaling_method="direct_4pi_d_squared_flux",
+                rescaling_factor="",
+                withheld_reason="",
+                flux_value_erg_cm2_s=flux["value_numeric"],
+                flux_uncertainty_convention=flux["uncertainty_convention"],
+                uncertainty_basis="Flux-only errors and distance-only endpoints reported separately",
+                uncertainty_status="separate_flux_and_distance_only",
+            )
+            for distance_key, key in [
+                ("preferred_distance_pc", "at_adopted_value_erg_s"),
+                ("distance_lower_pc", "value_distance_only_lower_erg_s"),
+                ("distance_upper_pc", "value_distance_only_upper_erg_s"),
+            ]:
+                out[key] = 4 * pi * (out[distance_key] * PC_CM) ** 2 * fval
+            for side in ("minus", "plus"):
+                err = out["at_adopted_value_erg_s"] * float(flux["error_" + side]) / fval
+                out[f"flux_only_error_{side}_erg_s"] = err
+                out[f"error_{side}"] = err
+                m[f"error_{side}"] = number(err)
+            m["value_numeric"] = number(out["at_adopted_value_erg_s"])
+        result.extend(produced)
     for x in result:
         x["distance_basis"] = distance["distance_kind"]
         x["alternative_evaluation"] = str(

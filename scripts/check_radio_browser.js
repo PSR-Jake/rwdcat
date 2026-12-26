@@ -80,6 +80,6 @@ async page => {
     await page.locator('#drawer-close-btn').click();
     counts.sources++;
   }
-  if (errors.length || counts.sources!==59 || counts.records!==382 || counts.matched!==59 || counts.stars!==12 || counts.ledger!==63) throw Error(JSON.stringify({counts, errors}));
+  if (errors.length || counts.sources!==59 || counts.records!==383 || counts.matched!==59 || counts.stars!==12 || counts.ledger!==63) throw Error(JSON.stringify({counts, errors}));
   return counts;
 }
