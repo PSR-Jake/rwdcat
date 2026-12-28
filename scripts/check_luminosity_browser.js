@@ -23,6 +23,12 @@ async page => {
   await page.reload();
   await dots.first().waitFor({timeout:10000});
   await counts(61);
+  const gb = l('svg .lum-gb-label');
+  await gb.hover();
+  check(await l('tip').isVisible() && (await l('tip').textContent()).includes('15.5'),'Güdel–Benz annotation');
+  await gb.click();
+  await gb.press('Escape');
+  check(!await l('tip').isVisible() && (await selected()).includes('AR Sco'),'Dismiss annotation without changing source');
   const names = await l('pick option').allTextContents();
   check(names.length===51 && new Set(names).size===51 && names.every(n=>n && !n.includes('·')),'Expected unique source names');
   check(await l('svg [data-limit="xy"]').count()===1,'Double limit');
