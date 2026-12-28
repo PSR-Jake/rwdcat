@@ -101,7 +101,7 @@ assert.equal(/rawdog/i.test(cff), false, 'Found stray RAWDOG branding in CITATIO
 // Exercise the same normalized records used by the source drawer.
 const {
   renderRadioTable, formatXrayLum, renderXrayTable, renderXrayFlux, selectKeyXrayRecords, selectKeyXrayFluxes, renderPolTable,
-  shouldDefaultShowAllRadio, formatCoordsBar, groupReferences,
+  shouldDefaultShowAllRadio, formatCoordsBar, groupReferences, formatLedgerValue,
 } = await import('../assets/js/drawer.js');
 const { summarizeRadio, observationSummary } = await import('../assets/js/data.js');
 const checkedRows = new Map();
@@ -116,11 +116,11 @@ for (const sys of index.systems) {
 }
 for (const [id, patterns] of [
   ['M03003', [/3,000–5,000 µJy/, /Unknown/, /Unclassified/, /Uncensored/]],
-  ['M06850', [/&gt; 1,100 µJy/, /Lower limit/]],
+  ['M06850', [/1,100 µJy/, /8\.5 GHz/, /Detection/, /Uncensored/]],
   ['M04481', [/&lt; 30(?:\.00)? µJy beam⁻¹/, /Upper limit/]],
   ['R0002', [/Marginal reported signal/, /Detection/]],
   ['R0044', [/Secure reported detection/, /Detection/]],
-  ['R0028', [/K \(~18-22; exact setup not listed\)/]],
+  ['R0028', [/20\.06–22\.108 GHz/, /Center 21\.084 GHz/]],
 ]) {
   const html = renderRadioTable([checkedRows.get(id)], {}, {});
   for (const pattern of patterns) assert.match(html, pattern);
@@ -470,7 +470,7 @@ try {
   const bundleFor = name => byToken.get(catalog.systems.find(s => s.source_name === name).token);
   for (const [name, radio, xray] of [
     ['GLEAM-X J0704-37', 1, 1], ['QS Vir', 5, 4], ['YZ Cnc', 3, 2],
-    ['ASKAP J144834-685644', 5, 1], ['V1084 Her', 2, 1], ['TT Ari', 2, null], ['Z Cam', 3, 1], ['J191213.72-441045.1', 2, 5],
+    ['ASKAP J144834-685644', 6, 1], ['V1084 Her', 2, 1], ['TT Ari', 2, null], ['Z Cam', 3, 1], ['J191213.72-441045.1', 2, 5],
   ]) {
     const b = bundleFor(name);
     assert.equal(observationSummary(b.radio, 'radio').visits.size, radio, name);
@@ -503,6 +503,113 @@ try {
   assert.match(arScoRadioTable, /219\.609 GHz/);
   assert.match(arScoRadioTable, /VLA \/ FIRST/);
   assert.match(arScoRadioTable, /1\.4 GHz/);
+
+  // Review-fix assertions: ASKAP J1745 unsigned circular polarization fraction (all 62 rows)
+  const j1745Bundle = bundleFor('ASKAP J174508.9-505149');
+  const roseCpRows = j1745Bundle.polarization.filter(
+    (r) => r.reference_keys === 'Rose+26_data' && r.parameter === 'pulse_fractional_circular_polarization_unsigned',
+  );
+  assert.equal(roseCpRows.length, 62);
+  for (let i = 0; i < roseCpRows.length; i += 1) {
+    const html = renderPolTable([roseCpRows[i]], {}, {});
+    assert.match(html, /<td>Unsigned<\/td>/, roseCpRows[i].record_id);
+    assert.doesNotMatch(html, /<td>Signed<\/td>/, roseCpRows[i].record_id);
+  }
+
+  // Review-fix assertions: formatLedgerValue handles all 43 lower-limit rows cleanly
+  const [mNames, ...mRows] = csvRows(fs.readFileSync(path.join(root, 'data/gaia-dr4/measurements.csv'), 'utf8'));
+  const lowerRows = mRows
+    .map((row) => Object.fromEntries(mNames.map((name, idx) => [name, row[idx]])))
+    .filter((m) => /lower/i.test(m.limit_type || ''));
+  assert.equal(lowerRows.length, 43);
+  const renderedLowers = new Map();
+  for (const m of lowerRows) {
+    const out = formatLedgerValue(m);
+    renderedLowers.set(m.measurement_id, out);
+    assert.match(out, /[>≥]|>=/, `Missing comparator on ${m.measurement_id}: ${out}`);
+    assert.doesNotMatch(out, /^—(?:\s|$)/, `Blank lower limit on ${m.measurement_id}: ${out}`);
+  }
+  assert.match(renderedLowers.get('M04763'), /\(conditional\)/);
+  assert.equal(renderedLowers.get('M00192'), 'B >= 33 MG');
+  assert.equal(renderedLowers.get('M01651'), 'Thomas+00 quotes lower bound M2≥0.38 Msun.');
+  assert.equal(renderedLowers.get('M00957'), '≥ 35 MG');
+  assert.equal(renderedLowers.get('M04762'), '> 1e12 K');
+  assert.equal(renderedLowers.get('M06898'), '> 20 mJy');
+  assert.equal(renderedLowers.get('M00022'), 'd > 240 pc');
+  assert.equal(renderedLowers.get('M05527'), '> 3.7 dimensionless');
+  assert.equal(renderedLowers.get('M06853'), '> 5400000.0 K');
+  assert.equal(renderedLowers.get('M06900'), '> 2e+33 erg');
+
+  // Review-fix assertions: GPM J0715 X-ray unretrieved notice, Barrett+17 single-channel labels, LW Cam M00783
+  const gpmBundle = bundleFor('GPM J071507-114153');
+  assert.match(renderXrayFlux(gpmBundle.xray_flux, {}, {}), /Full text not retrieved in 2026-12-28 audit/);
+  assert.match(renderXrayTable(gpmBundle.xray, {}, {}), /Full text not retrieved in 2026-12-28 audit/);
+  const uzRadioHtml = renderRadioTable(bundleFor('UZ For').radio, {}, {}, true);
+  assert.match(uzRadioHtml, /LCP only · Stokes I unconfirmed/);
+  const v1323RadioHtml = renderRadioTable(bundleFor('V1323 Her').radio, {}, {}, true);
+  assert.match(v1323RadioHtml, /LCP only · Stokes I unconfirmed/);
+  assert.match(v1323RadioHtml, /RCP only · Stokes I unconfirmed/);
+  const lwRadioHtml = renderRadioTable(bundleFor('LW Cam').radio, {}, {}, true);
+  assert.match(lwRadioHtml, /&lt; 140/);
+  assert.match(lwRadioHtml, /4σ/);
+  assert.match(lwRadioHtml, /8\.436 GHz/);
+
+  // Second-round review assertions: Her 1 AJ 154:252 records, V1323 Her ineligible background sensitivities,
+  // and 2026-12-28 audit_date propagation across all 108 unretrieved rows & non-2026-12-28 historical dates.
+  const her1Bundle = bundleFor('Her 1');
+  const her1RadioHtml = renderRadioTable(her1Bundle.radio, {}, {}, true);
+  assert.match(her1RadioHtml, /90 ± 31 µJy/);
+  assert.match(her1RadioHtml, /21\.1 GHz/);
+  assert.match(her1RadioHtml, /RCP only · Stokes I unconfirmed/);
+  const her1PolHtml = renderPolTable(her1Bundle.polarization, {}, {});
+  assert.match(her1PolHtml, /96\.00% ± 31/);
+  assert.match(her1PolHtml, /<td>RCP<\/td>/);
+
+  for (const [bgId, val] of [['M02506', '63'], ['M02507', '33']]) {
+    const bgHtml = renderRadioTable([checkedRows.get(bgId)], {}, {}, true);
+    assert.match(bgHtml, new RegExp(`>${val} µJy<`));
+    assert.doesNotMatch(bgHtml, /&lt;\s*(?:63|33)/);
+    assert.match(bgHtml, /Background sensitivity/);
+    assert.doesNotMatch(bgHtml, /<span class="sub-val">Upper limit<\/span>/);
+  }
+
+  const allMeasObjs = mRows.map((row) => Object.fromEntries(mNames.map((name, idx) => [name, row[idx]])));
+  const unretMeas = allMeasObjs.filter((m) => m.verification_status === 'full_text_not_retrieved_in_audit');
+  assert.equal(unretMeas.length, 108);
+  for (const m of unretMeas) assert.equal(m.audit_date, '2026-12-28', m.measurement_id);
+
+  const hsBundle = bundleFor('HS0922+1333');
+  assert.match(renderXrayFlux(hsBundle.xray_flux, {}, {}), /Full text not retrieved in 2026-12-28 audit/);
+  assert.doesNotMatch(renderXrayFlux(hsBundle.xray_flux, {}, {}), /Full text not retrieved in 2026-12-23 audit/);
+  assert.match(renderXrayTable(hsBundle.xray, {}, {}), /Full text not retrieved in 2026-12-28 audit/);
+  const ssFluxHtml = renderXrayFlux(bundleFor('SS Cyg').xray_flux, {}, {});
+  assert.match(ssFluxHtml, /Full text not retrieved in 2026-12-28 audit/);
+  assert.doesNotMatch(ssFluxHtml, /Full text not retrieved in 2026-09-25 audit/);
+  const ssLumHtml = renderXrayTable(bundleFor('SS Cyg').xray, {}, {});
+  assert.match(ssLumHtml, /Full text not retrieved in 2026-12-28 audit/);
+
+  // Third-round review assertions: summarizeRadio ignores background-sensitivity & image-noise records
+  for (const args of [
+    [checkedRows.get('M02506')],
+    [checkedRows.get('M02507')],
+    [checkedRows.get('M02506'), checkedRows.get('M02507')],
+    [checkedRows.get('M00557')],
+  ]) {
+    const s = summarizeRadio(args);
+    assert.equal(s.hasUpperLimit, false);
+    assert.equal(s.upperLimitsOnly, false);
+    assert.equal(s.hasDetection, false);
+    assert.equal(s.hasMarginal, false);
+  }
+  const v1323All = bundleFor('V1323 Her').radio.map((r) => checkedRows.get(r.radio_record_id));
+  const v1323NoBg = v1323All.filter((r) => r.observable !== 'background_region_sensitivity');
+  for (const subset of [v1323All, v1323NoBg]) {
+    const s = summarizeRadio(subset);
+    assert.equal(s.hasUpperLimit, true);
+    assert.equal(s.upperLimitsOnly, false);
+    assert.equal(s.hasDetection, true);
+    assert.equal(s.representative.id, 'R0030');
+  }
 } finally {
   globalThis.fetch = nativeFetch;
 }

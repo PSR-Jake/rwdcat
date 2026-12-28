@@ -254,6 +254,10 @@ def luminosities(distances):
         if d['qualification']:
             base['quality_flags'] = '; '.join(filter(None, [base['quality_flags'], 'see_distance_qualification']))
         radios.append(radio.luminosity(base, d, 'preferred'))
+    # Recompute group row counts after review() may adjust observation_group_id.
+    groups = Counter(r['observation_group_id'] for r in radios)
+    for r in radios:
+        r['rows_per_observation_group'] = str(groups[r['observation_group_id']])
 
     policy = read_json(PHASE_C / 'xray_policy.json')
     xrays = xray.products(read_csv(B / 'xray_measurements.csv'), distances, ledger, policy)
@@ -423,17 +427,35 @@ def build():
     pol = rekey(read_csv(B / 'polarization_measurements.csv'))
     for row in pol:
         dr4_radio.correct_epoch_and_band(row)
+    pol = dr4_radio.review_polarization(
+        pol,
+        rekey(index(read_csv(BASELINE / 'rawdog_measurements.csv'), 'measurement_id')),
+        rekey(distances),
+    )
+    DR4_ADDED_RADIO_OBS_IDS = {
+        'M03709', 'marsh16-first-1p4ghz',
+        'M07340', 'M07341', 'M07342',
+        'M07352', 'M07353', 'M07354',
+    }
     for s in core:
         sid = s['source_id']
-        if s['source_name'] == 'IX Vel':
-            s.update(recorded_radio_observation_count='2', eligible_radio_group_count='2')
-        if s['source_name'] == 'AR Sco':
-            s.update(eligible_radio_group_count='5')
+        added_obs = {
+            r['observation_id']
+            for r in radios
+            if r['source_id'] == sid and r['observation_id'] in DR4_ADDED_RADIO_OBS_IDS
+        }
+        if added_obs:
+            base_count = int(s['recorded_radio_observation_count']) if s.get('recorded_radio_observation_count') else 0
+            s['recorded_radio_observation_count'] = str(base_count + len(added_obs))
         eligible = [r for r in radios if r['source_id']==sid and r['eligibility_status']=='eligible']
-        s.update(eligible_radio_luminosity_record_count=str(len(eligible)),
+        s.update(eligible_radio_group_count=str(len({r['observation_group_id'] for r in eligible})),
+                 eligible_radio_luminosity_record_count=str(len(eligible)),
                  recommended_radio_representative_count=str(sum(
                      r['recommended_group_representative'] in (True, 'True') for r in eligible
                  )),
+                 polarization_record_count=str(sum(r['source_id'] == sid for r in pol)),
+                 has_radio_upper_limit=any(r['source_id'] == sid and r['censoring'] == 'upper_limit' for r in radios),
+                 has_eligible_radio_upper_limit=any(r['censoring'] == 'upper_limit' for r in eligible),
                  has_absolute_radio_luminosity=any(r['distance_role']=='preferred' for r in eligible),
                  has_reference_normalized_radio_luminosity=any(r['normalization_distance_pc'] for r in eligible))
     write('adopted_distances.csv',list(distances.values()))

@@ -4,6 +4,7 @@ from math import isclose, pi
 from phase_b.common import ROOT, read_csv, index
 from phase_c.radio import PC_CM
 from phase_c.xray import products
+from dr4_audit_overrides import audit_access_status
 
 FLUX_REVIEW = index(read_csv(ROOT / "scripts/xray_flux_review.csv"), "measurement_id")
 MO = "Mo+26_ASKAPJ1448"
@@ -89,7 +90,7 @@ def apply_ridder(r, ids):
 # Eracleous et al. 1991, Tables 1 and 2. IPC observed F, model-corrected F
 # (10^-11 cgs), observed L (10^31 cgs). Errors are minus, plus.
 IPC = [
-    ("RX And", 200, 2255, (0.64, 0.09, 0.09), 0.10, (3, 0.4, 0.3)),
+    ("RX And", 200, 2255, (0.64, 0.09, 0.05), 0.10, (3, 0.4, 0.3)),
     ("V603 Aql", 380, 1749, (0.75, 0.12, 0.07), 1.13, (13, 2.1, 1.2)),
     ("V603 Aql", 380, 10113, (2.19, 0.09, 0.03), 2.95, (37.7, 1.5, 0.5)),
     ("AE Aqr", 80, 3247, (0.59, 0.03, 0.03), 0.81, (0.45, 0.03, 0.02)),
@@ -238,13 +239,13 @@ def additions(name):
             value=3e33,
             distance=88,
             reference="Remillard+94_ARUMa",
-            location="Abstract and Sect. 1",
+            location="Abstract, Sect. 1, and §6 (p. 292)",
             instrument="Einstein IPC",
-            band="unspecified",
+            band="bolometric",
             absorption="unabsorbed",
             epoch="1980-05-10 peak",
             approx=True,
-            note="Soft component only. Model-dependent 22 eV blackbody slab at about 88 pc.",
+            note="Soft component only. Model-dependent 22 eV blackbody integrated bolometrically over all photon energies assuming a π sr slab solid angle (§6, p. 292).",
         )
         for inst, state, value, parent in [
             ("ASCA", "1996 April low", 1.8e29, "M01457"),
@@ -271,7 +272,7 @@ def additions(name):
             band="0.15-12",
             absorption="unabsorbed",
             epoch="2016-09-19 (XMM-Newton ObsID 0783940101)",
-            location="Table 1 and §3.2 (3VMEKAL phase-averaged fit)",
+            location="arXiv:1712.06341v1 Table 2 & §2.2.1 (published Table 1 & §3.2) (3VMEKAL phase-averaged fit)",
             time_iso="2016-09-19",
         )
         yield dict(
@@ -281,7 +282,7 @@ def additions(name):
             value=3.2e-12,
             minus=1e-13,
             plus=1e-13,
-            error_convention="Table 1 spectral-fit uncertainty (confidence level unspecified)",
+            error_convention="arXiv:1712.06341v1 Table 2 (published Table 1) spectral-fit uncertainty (confidence level unspecified)",
             note="Three-temperature VMEKAL phase-averaged EPIC fit (NH = 3.4e20 cm^-2, kT = 8.0, 1.7, 0.6 keV); 2VMEKAL gives 3.2 ± 0.07 × 10^-12 erg cm^-2 s^-1.",
         )
         yield dict(
@@ -311,7 +312,7 @@ def extend_references(rows):
             "doi": TAKATA18_DOI,
             "download_url": "https://arxiv.org/abs/1712.06341",
             "status": "original_full_text_checked_local_pdf",
-            "note": "XMM-Newton EPIC (ObsID 0783940101, 2016-09-19, ~39 ks) spectral analysis checked in Table 1 and §3.2 (arXiv:1712.06341). Phase-averaged 3VMEKAL unabsorbed 0.15–12 keV flux 3.2 ± 0.1 × 10^-12 erg cm^-2 s^-1.",
+            "note": "XMM-Newton EPIC (ObsID 0783940101, 2016-09-19, ~39 ks) spectral analysis checked in arXiv:1712.06341v1 Table 2 & §2.2.1 (published Table 1 & §3.2). Phase-averaged 3VMEKAL unabsorbed 0.15–12 keV flux 3.2 ± 0.1 × 10^-12 erg cm^-2 s^-1.",
             "full_citation": "Takata, J., Hu, C.-P., Lin, L. C. C., Tam, P. H. T., Pal, P. S., Hui, C. Y., Kong, A. K. H., & Cheng, K. S. 2018, A Non-thermal Pulsed X-Ray Emission of AR Scorpii, ApJ, 853, 106.",
             "ads_bibcode": "2018ApJ...853..106T",
             "stable_link": TAKATA18_URL,
@@ -348,7 +349,6 @@ def review_reference(row):
         if key in CATALOGUE_ROWS:
             row["stable_link"] = url
     checks = {
-        "Vogel+11_HS0922": "X-ray fits checked on p. 5, including both phases and the 140 pc convention.",
         "Remillard+94_ARUMa": "Original scan, p. 288. Einstein high-state band flux and model soft peak checked.",
         "Szkody+99": "ASCA and RXTE marginal fluxes and luminosities checked in the original hard X-ray analysis.",
     }
@@ -460,6 +460,8 @@ def extend_ledger(rows, ids):
                 is_derived="yes",
                 derived_from="Collins+10 Table 3",
             )
+        if mid in ("M01456", "M01457", "M01459"):
+            r["location"] = "Szkody+99 §3 and §4.1, p. 844"
         if mid == "M06332":
             r.update(
                 error_minus="4e28",
@@ -644,6 +646,9 @@ def flux_rows(rows, extra):
             "original_unit": r["unit"],
             "scale": scale,
             "check": info["check"],
+            "ledger_verification_status": r.get("verification_status", ""),
+            "audit_access_status": audit_access_status(r.get("verification_status", "")),
+            "audit_date": r.get("audit_date") or "2026-12-28",
             "note": info.get("note", ""),
             "native_field": info.get("native_field", ""),
         }
@@ -730,6 +735,10 @@ def luminosities(old, rows, extra, distance):
             "M01524",
             "M01525",
             "M02358",
+            "M04495",
+            "M04496",
+            "M04498",
+            "M04499",
         ):
             x["absorption_convention"] = "unabsorbed"
         if mid in ("M03871", "M02358", "M06209", "M06210", "M00421"):
@@ -938,4 +947,8 @@ def luminosities(old, rows, extra, distance):
         x["alternative_evaluation"] = str(
             x["measurement_id"] in ("M04492", "M04493", "M06053", "M06345")
         ).lower()
+        m = ledger.get(x["measurement_id"], {})
+        x["ledger_verification_status"] = m.get("verification_status", "")
+        x["audit_access_status"] = audit_access_status(m.get("verification_status", ""))
+        x["audit_date"] = m.get("audit_date") or "2026-12-28"
     return result

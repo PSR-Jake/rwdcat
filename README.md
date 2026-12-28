@@ -18,9 +18,9 @@
   <a href="PROJECT_GUIDE.md">Project guide</a>
 </p>
 
-| Systems | Radio observations | Evidence records | References |
+| Systems | Radio records | Evidence records | Reference keys |
 | :---: | :---: | :---: | :---: |
-| **59** | **100** | **7,219** | **672** |
+| **59** | **390** (151 analysis representatives) | **5,467** | **562** |
 
 **Catalog v2.0.0-rc.1 · Gaia DR4**
 

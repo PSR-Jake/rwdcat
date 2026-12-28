@@ -16,7 +16,7 @@ async page => {
   const sources = page.locator('[data-open-source]');
   await sources.first().waitFor();
   const ids = await sources.evaluateAll(nodes => nodes.map(n => n.dataset.openSource));
-  const count = { sources: ids.length, flags: 0, flux: 0, luminosity: 0, ledger: 0 };
+  const count = { sources: ids.length, flags: 0, flux: 0, luminosity: 0, ledger: 0, unretrievedXrayFlux: 0, unretrievedXrayLum: 0 };
   if (new Set(ids).size !== 59) throw Error('Expected 59 distinct systems');
   for (const id of ids) {
     const button = page.locator(`[data-open-source="${id}"]`);
@@ -53,7 +53,24 @@ async page => {
             compilation.textContent !== 'Ridder+23' || !row.innerText.includes('Original reference') ||
             !row.innerText.includes('Compilation reference')) bad.push(row.id);
       }
-      return {cells:compiled.length, stars:stars.length, flux:flux.length, luminosity:lum.length, ledger:ledgerCount, bad};
+      const unretrievedFluxIds = new Set(['hs0922-bright-fx','hs0922-bright-bol','hs0922-faint-fx','hs0922-faint-bol','M06904','M06905','M03122','M07337']);
+      const unretrievedLumIds = new Set(['hs0922-bright-lx','hs0922-faint-lx','M06906','M06907','M03123','M07338']);
+      let unretrievedXrayFlux = 0, unretrievedXrayLum = 0;
+      for (const r of flux) {
+        const fid = r.id.replace(/^science-flux-/, '');
+        if (unretrievedFluxIds.has(fid)) {
+          unretrievedXrayFlux++;
+          if (!r.innerText.includes('Full text not retrieved in 2026-12-28 audit')) bad.push(['audit-flux', fid]);
+        }
+      }
+      for (const r of lum) {
+        const lid = r.id.replace(/^science-xray-/, '');
+        if (unretrievedLumIds.has(lid)) {
+          unretrievedXrayLum++;
+          if (!r.innerText.includes('Full text not retrieved in 2026-12-28 audit')) bad.push(['audit-lum', lid]);
+        }
+      }
+      return {cells:compiled.length, stars:stars.length, flux:flux.length, luminosity:lum.length, ledger:ledgerCount, unretrievedXrayFlux, unretrievedXrayLum, bad};
     });
     const [nf, nl] = expectedById[id];
     if (result.flux !== nf || result.luminosity !== nl) errors.push([id, nf, nl, result]);
@@ -61,12 +78,14 @@ async page => {
     ridder.cells += result.cells;
     ridder.stars += result.stars;
     count.flags += flag;
-    for (const k of ['flux','luminosity','ledger']) count[k] += result[k];
+    for (const k of ['flux','luminosity','ledger','unretrievedXrayFlux','unretrievedXrayLum']) count[k] += result[k];
     await page.locator('#drawer-close-btn').click();
   }
   await page.locator('[data-toggle-filter="xray"]').click();
   if (await sources.count() !== count.flags || errors.length) throw Error(JSON.stringify({count,errors}));
-  if (count.flags !== 58 || count.flux !== 261 || count.luminosity !== 78 || count.ledger !== 5425)
+  if (count.flags !== 58 || count.flux !== 261 || count.luminosity !== 78 || count.ledger !== 5467)
+    throw Error(JSON.stringify(count));
+  if (count.unretrievedXrayFlux !== 8 || count.unretrievedXrayLum !== 6)
     throw Error(JSON.stringify(count));
   if (ridder.cells !== 90 || ridder.stars !== 28) throw Error(JSON.stringify(ridder));
   return { ...count, ridder };

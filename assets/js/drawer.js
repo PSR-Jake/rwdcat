@@ -377,6 +377,9 @@ export function renderRadioTable(records, refLinks, globalRefs, showAll = false)
     const missing = r.availability === 'unavailable' ? prettyLabel(r.missing_reason) : '';
     const association = r.independence_status === 'dependent_subset' ? 'Dependent subset' : '';
     const relation = association || (r.relationship_role !== 'measurement' ? prettyLabel(r.relationship_role) : '');
+    const singleCh = r.total_intensity_status === 'single_circular_polarization_channel_stokes_i_unconfirmed'
+      ? `${r.polarization_channel || 'Single-channel'} only · Stokes I unconfirmed`
+      : '';
     const uncConv = String(r.flux_uncertainty_convention || r.uncertainty_convention || '').trim();
     const shortUnc = uncConv && uncConv.length <= 28 && !/not\s+(?:stated|specified|applicable)/i.test(uncConv) ? uncConv : '';
     const fluxTitle = uncConv && !shortUnc ? ` title="${esc(uncConv)}"` : '';
@@ -387,7 +390,7 @@ export function renderRadioTable(records, refLinks, globalRefs, showAll = false)
         <span class="sub-val">Lν (erg s⁻¹ Hz⁻¹)</span>${formatRadioLnu(r)}</td>
       <td data-radio="setup"><b>${esc(r.telescope || '—')}</b><br>${radioBand(r)}${sub(epoch)}</td>
       <td data-radio="status">${esc(kind)}${sub(status)}${sub(prettyLabel(r.censoring))}
-        ${sub(r.rawdog_evidence_class || 'Unclassified')}${sub(relation)}</td>
+        ${sub(r.rawdog_evidence_class || 'Unclassified')}${sub(singleCh)}${sub(relation)}</td>
       <td data-radio="refs">${radioReferences(r, refLinks, globalRefs)}</td>
       ${hasComparison ? `<td data-radio="comparison">${radioCompilation(r, refLinks, globalRefs)}</td>` : ''}
     </tr>`;
@@ -716,6 +719,87 @@ function xrayRefs(r, links, refs) {
     .map((key) => renderRefLink(key, links, refs)).join('<br>');
 }
 
+function auditNotice(r) {
+  const s = r.audit_access_status || '';
+  const dt = r.audit_date || '2026-12-28';
+  if (s === 'full_text_not_retrieved_in_audit') {
+    return `<span class="sub-val">Full text not retrieved in ${esc(dt)} audit</span>`;
+  }
+  if (s === 'abstract_or_preview_only_in_audit') {
+    return `<span class="sub-val">Abstract only; full text not verified</span>`;
+  }
+  if (s === 'electronic_table_unarchived_in_audit') {
+    return `<span class="sub-val">Electronic table unarchived in audit</span>`;
+  }
+  if (s === 'secondary_checked_primary_unarchived_in_audit') {
+    return `<span class="sub-val">Secondary source checked; primary unarchived</span>`;
+  }
+  if (s === 'mixed_or_partial_access_in_audit') {
+    return `<span class="sub-val">Partial full-text access in ${esc(dt)} audit</span>`;
+  }
+  return '';
+}
+
+function ledgerAuditBadge(m) {
+  const s = m.verification_status || '';
+  const dt = m.audit_date || '2026-12-28';
+  if (s === 'full_text_not_retrieved_in_audit') {
+    return `<span class="sub-val">Full text not retrieved in ${esc(dt)} audit</span>`;
+  }
+  if (s === 'abstract_only_unverified') {
+    return `<span class="sub-val">Abstract only; full text not verified in ${esc(dt)} audit</span>`;
+  }
+  if (s === 'electronic_table_unarchived') {
+    return `<span class="sub-val">Electronic table unarchived in ${esc(dt)} audit</span>`;
+  }
+  if (s === 'secondary_checked_primary_unarchived') {
+    return `<span class="sub-val">Secondary source checked; primary unarchived</span>`;
+  }
+  if (s === 'not_reported_in_source') {
+    return `<span class="sub-val">Not reported in cited source</span>`;
+  }
+  return '';
+}
+
+export function formatLedgerValue(m) {
+  const lt = String(m.limit_type || '').toLowerCase();
+  const unit = String(m.unit || '').trim();
+  const hasUnitIn = (txt) => {
+    if (!unit) return true;
+    const escUnit = unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[\\s\\d≥>=<])${escUnit}(?:\\b|[.,;)]|$)`, 'i').test(txt);
+  };
+  const withUnit = (txt) => (unit && !hasUnitIn(txt) ? `${txt} ${unit}` : txt);
+
+  if (lt === 'range') {
+    return withUnit(`${m.lower_bound}–${m.upper_bound}`);
+  }
+  if (m.upper_bound && /upper/.test(lt)) {
+    return withUnit(`< ${m.upper_bound}`);
+  }
+  if (/lower/.test(lt)) {
+    const cond = /conditional/.test(lt) ? ' (conditional)' : '';
+    const rawText = String(m.value_text || '').trim();
+    if (rawText && /[>≥]|>=/.test(rawText)) {
+      return `${withUnit(rawText)}${cond}`;
+    }
+    const val = present(m.lower_bound) ? String(m.lower_bound).trim()
+      : present(m.value_numeric) ? String(m.value_numeric).trim()
+      : '';
+    if (val) {
+      const meta = `${m.uncertainty_convention || ''} ${m.assumption || ''}`;
+      const valEsc = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const isNonStrict = new RegExp(`(?:≥|>=)\\s*${valEsc}(?:\\b|\\s|$)`).test(meta);
+      const op = isNonStrict ? '≥' : '>';
+      return `${withUnit(`${op} ${val}`)}${cond}`;
+    }
+    if (rawText) return `${withUnit(rawText)}${cond}`;
+    return withUnit('—') + cond;
+  }
+  const main = m.value_numeric || m.value_text || '—';
+  return withUnit(main);
+}
+
 function xrayNotes(r, extraLines = []) {
   const lines = [
     ...extraLines,
@@ -725,6 +809,7 @@ function xrayNotes(r, extraLines = []) {
     r.method || r.original_method,
     r.assumption || r.original_assumption,
     r.uncertainty_convention,
+    r.audit_access_status && `Verification: ${r.audit_access_status.replaceAll('_', ' ')}${r.audit_date ? ` (${r.audit_date})` : ''}`,
     r.withheld_reason && `Withheld: ${r.withheld_reason.replaceAll('_', ' ')}`,
     r.native_field && `Catalog field: ${r.native_field}`,
     r.input_flux_measurement_id && `From flux ${r.input_flux_measurement_id}`,
@@ -756,7 +841,7 @@ export function renderXrayFlux(records, links, refs, { showAll = true } = {}) {
     return `<tr id="science-flux-${esc(r.measurement_id)}" tabindex="-1">
       <td class="mono">${display}${origin}${limTag ? `<span class="sub-val">${esc(limTag)}</span>` : ''}</td>
       <td class="mono">${formatFluxBand(r)}</td>
-      <td>${formatFluxContext(r)}${xrayNotes(r, extra)}</td>
+      <td>${formatFluxContext(r)}${auditNotice(r)}${xrayNotes(r, extra)}</td>
       <td>${xrayRefs(r, links, refs)}</td></tr>`;
   }).join('');
   return `<div class="mini-table-wrap"><table class="mini-table xray-table">
@@ -831,7 +916,7 @@ export function renderXrayTable(records, refLinks, globalRefs, record = null, { 
     return `<tr id="science-xray-${esc(r.measurement_id)}" tabindex="-1">
       <td class="mono">${luminosityValues(r)}</td>
       <td class="mono">${formatXrayBand(r)}</td>
-      <td>${formatXrayContext(r)}${xrayNotes(r, extra)}</td>
+      <td>${formatXrayContext(r)}${auditNotice(r)}${xrayNotes(r, extra)}</td>
       <td>${xrayRefs(r, refLinks, globalRefs)}</td>
     </tr>`;
   }).join('');
@@ -1075,7 +1160,7 @@ export function createDrawer({ globalRefs, onCopy, onClose }) {
               <tbody>${measurements.map((m) => `<tr>
                 <td class="mono">${esc(m.measurement_id)}</td>
                 <td>${esc(m.parameter)}</td>
-                <td class="mono">${esc(m.limit_type === 'range' ? `${m.lower_bound}–${m.upper_bound}` : m.upper_bound && /upper/i.test(m.limit_type) ? `< ${m.upper_bound}` : m.value_numeric || m.value_text || '—')} ${esc(m.unit || '')}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
+                <td class="mono">${esc(formatLedgerValue(m))}${ledgerAuditBadge(m)}${superseded.has(m.measurement_id) ? '<span class="sub-val">Superseded by author correction</span>' : ''}</td>
                 <td>${m.ridder_radio_ref ? radioReferences(m, refLinks, globalRefs) : xrayRefs(m, refLinks, globalRefs)}</td>
               </tr>`).join('')}</tbody>
             </table></div>

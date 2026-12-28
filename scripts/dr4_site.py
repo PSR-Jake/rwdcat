@@ -6,6 +6,17 @@ import dr4_radio
 
 from phase_b.common import ROOT, read_csv, read_json, index
 from build_phase_d import group_by, project, quantities, RADIO_FIELDS, POL_FIELDS, XRAY_FIELDS
+from dr4_audit_overrides import (
+    GAIA_DR4_REF,
+    MASONGRAY07_REF,
+    REF_LINK_URLS,
+    RESTORE_V104_IDS,
+    apply_measurement_overrides,
+    barrett17_her1_journal_rows,
+    clean_reference_row,
+    ridder26_broadband_rows,
+    sanitize_dr3_text,
+)
 
 OLD_GAIA = re.compile(r'(?:GaiaGSPPhot|e?dr3\b|gaia[_ -]?dr3|bailer[- ]?jones\+21|i/35[25]/)', re.I)
 
@@ -17,10 +28,29 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     def current(rows):
         return [r for r in rows if not OLD_GAIA.search(json.dumps(r, ensure_ascii=False))]
 
+    def current_measurements(rows):
+        kept = []
+        for r in rows:
+            if r.get('measurement_id') in RESTORE_V104_IDS:
+                restored = {
+                    k: sanitize_dr3_text(v) if isinstance(v, str) else v
+                    for k, v in r.items()
+                }
+                kept.append(restored)
+            elif not OLD_GAIA.search(json.dumps(r, ensure_ascii=False)):
+                kept.append(r)
+        return kept
+
     def references(rows):
-        # A paper may discuss an obsolete Gaia association and still supply radio data.
-        return [{k: '' if OLD_GAIA.search(v) else v for k,v in r.items()}
-                for r in rows if not OLD_GAIA.search(r['key'])]
+        # Preserve active references and rich audit metadata while stripping obsolete DR3-era URLs/clauses.
+        kept = []
+        for r in rows:
+            if OLD_GAIA.search(r['key']):
+                continue
+            row = dict(r)
+            clean_reference_row(row)
+            kept.append(row)
+        return kept
 
     (out / 'sources').mkdir(exist_ok=True)
     old = read_json(web / 'index.json')
@@ -37,9 +67,14 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
     distances = index(read_csv(out / 'adopted_distances.csv'), 'source_id')
     reference_rows = references(read_csv(ROOT / 'data/v1.0.4/rawdog_references.csv'))
     xr.extend_references(reference_rows)
+    ref_template = dict.fromkeys(reference_rows[0], '')
+    for extra_ref in (GAIA_DR4_REF, MASONGRAY07_REF):
+        if not any(r['key'] == extra_ref['key'] for r in reference_rows):
+            reference_rows.append({**ref_template, **extra_ref})
     for ref in reference_rows:
         xr.review_reference(ref)
         dr4_radio.review_reference(ref)
+        clean_reference_row(ref)
     by_key = index(reference_rows, 'key')
     ref_ids = {r['key']:r['id'] for r in reference_rows}
     for original, point in zip(core, cmd, strict=True):
@@ -72,7 +107,10 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
                          research_date='2026-12-12', assumption='Isotropic emission at adopted distance',
                          derived_from='M06051 and '+x['preferred_distance_measurement_id'],
                          uncertainty_convention=x['uncertainty_basis'], public_uncertainty_label=x['uncertainty_basis'])
-        ev = {k:current(evidence[k]) for k in ('issues','measurements')}
+        ev = {
+            'issues': current(evidence['issues']),
+            'measurements': current_measurements(evidence['measurements']),
+        }
         ev['measurements'] = [m for m in ev['measurements'] if 'J2016' not in json.dumps(m)]
         if s['source_name'] == 'GPM J071507-114153':
             m_tpl = dict.fromkeys(ev['measurements'][0], '')
@@ -90,9 +128,10 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
                  'epoch_or_state': '2025-04-17 (~2.1 ks), 2025-04-20 (~5.3 ks), 2025-04-27 (~2.1 ks)',
                  'reference_key': 'McSweeney+26_GPMJ0715', 'reference_ids': gpm_rid,
                  'location': 'Methods (X-ray observations, p. 7)',
-                 'verification_status': 'original_full_text_checked_local_pdf', 'research_date': '2026-12-23',
+                 'verification_status': 'full_text_not_retrieved_in_audit', 'research_date': '2026-12-23',
                  'is_derived': 'no', 'source_membership': 'Member',
-                 'public_property_group': 'X-ray flux or luminosity', 'evidence_label': 'Original source text checked'},
+                 'public_property_group': 'X-ray flux or luminosity',
+                 'evidence_label': 'Full text not retrieved in 2026-12-28 audit; verification limited'},
                 {**m_tpl, 'source_id': sid, 'source_name': s['source_name'], 'measurement_id': 'M07338',
                  'parameter': 'xray_luminosity_upper_limit_0p5_10', 'component': 'system',
                  'value_numeric': '4.6e31', 'value_text': 'L_X < 4.6e31 (d / 3.6 kpc)^2 erg s-1',
@@ -105,9 +144,10 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
                  'epoch_or_state': '2025-04-17 to 2025-04-27 (Einstein Probe FXT, ~9.5 ks merged)',
                  'reference_key': 'McSweeney+26_GPMJ0715', 'reference_ids': gpm_rid,
                  'location': 'Main text (p. 4) and Methods (X-ray observations, p. 7)',
-                 'verification_status': 'original_full_text_checked_local_pdf', 'research_date': '2026-12-23',
+                 'verification_status': 'full_text_not_retrieved_in_audit', 'research_date': '2026-12-23',
                  'is_derived': 'yes', 'derived_from': 'M07337 and M07324', 'source_membership': 'Member',
-                 'public_property_group': 'X-ray flux or luminosity', 'evidence_label': 'Original source text checked'},
+                 'public_property_group': 'X-ray flux or luminosity',
+                 'evidence_label': 'Full text not retrieved in 2026-12-28 audit; verification limited'},
                 {**m_tpl, 'source_id': sid, 'source_name': s['source_name'], 'measurement_id': 'M07339',
                  'parameter': 'distance_optical_keck_gaia', 'component': 'system',
                  'value_numeric': '3400', 'value_text': '3.4 +/- 1.2 kpc',
@@ -119,10 +159,19 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
                  'assumption': 'Main-sequence G-type companion',
                  'reference_key': 'McSweeney+26_GPMJ0715', 'reference_ids': gpm_rid,
                  'location': 'Main text (p. 2) and Methods (Distance, p. 7)',
-                 'verification_status': 'original_full_text_checked_local_pdf', 'research_date': '2026-12-23',
+                 'verification_status': 'full_text_not_retrieved_in_audit', 'research_date': '2026-12-23',
                  'is_derived': 'yes', 'source_membership': 'Member',
-                 'public_property_group': 'Distance or parallax', 'evidence_label': 'Original source text checked'},
+                 'public_property_group': 'Distance or parallax',
+                 'evidence_label': 'Full text not retrieved in 2026-12-28 audit; verification limited'},
             ])
+        if s['source_name'] in ('UZ For', 'MR Ser'):
+            ev['measurements'].extend(
+                ridder26_broadband_rows(s['source_name'], sid, ev['measurements'][0], ref_ids)
+            )
+        if s['source_name'] == 'Her 1':
+            ev['measurements'].extend(
+                barrett17_her1_journal_rows(sid, ev['measurements'][0], ref_ids)
+            )
         if s['source_name'] == 'ASKAP J144834-685644':
             m_tpl = dict.fromkeys(ev['measurements'][0], '')
             ev['measurements'].append({
@@ -146,6 +195,7 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
         assert xrays.keys() <= {m['measurement_id'] for m in ev['measurements']}
         dr4_radio.ledger(ev['measurements'], ref_ids)
         extra = xr.extend_ledger(ev['measurements'], ref_ids)
+        apply_measurement_overrides(ev['measurements'], ref_ids)
         flux = list(xr.flux_rows(ev['measurements'], extra))
         lum = xr.luminosities(list(xrays.values()), ev['measurements'], extra, distances[sid])
         lum = [{k:'' if v is None else str(v) for k,v in r.items()} for r in lum]
@@ -162,6 +212,12 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
         original.update(flags)
         s.update(flags)
         keys = [r['key'] for r in references(evidence['references'])]
+        for m in ev['measurements']:
+            for field in ('reference_key', 'original_reference_key', 'compilation_reference_key'):
+                for key in m.get(field, '').split(';'):
+                    key = key.strip()
+                    if key and key in by_key and key not in keys:
+                        keys.append(key)
         for item in extra.values():
             if item['reference'] not in keys:
                 keys.append(item['reference'])
@@ -173,6 +229,11 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
             for field in ('original_reference_key', 'compilation_reference_key', 'ridder_printed_key'):
                 key = radio[field]
                 if key and key not in keys:
+                    keys.append(key)
+        for pol in grouped['polarization'].get(sid, []):
+            for key in pol.get('reference_keys', '').split(';'):
+                key = key.strip()
+                if key and key in by_key and key not in keys:
                     keys.append(key)
         ev['references'] = [by_key[k] for k in keys]
         ev['summary'] = summary
@@ -203,32 +264,28 @@ def website(out, web, core, cmd, coords, rekey, write, xray_inputs):
             }
         for key, group in grouped.items():
             bundle[key] = group.get(sid, [])
-        dr4_radio.sync(bundle)
         bundle.update(xray_flux=flux, xray=lum, adopted_distance=distances[sid], evidence=ev)
+        dr4_radio.sync(bundle)
         save('sources/'+point['token']+'.json',bundle)
         for r in bundle['radio']:
-            compact['radio'].append({**project(r,RADIO_FIELDS + ' original_reference_key compilation_reference_key related_radio_records telescope ridder_table ridder_row'),**quantities(r,('lnu_','nu_lnu_'))})
+            compact['radio'].append({**project(r,RADIO_FIELDS + ' original_reference_key compilation_reference_key related_radio_records telescope ridder_table ridder_row polarization_channel total_intensity_status quality_flags radio_note background_sensitivity_3sigma_ujy'),**quantities(r,('lnu_','nu_lnu_'))})
         for r in bundle['xray']:
-            compact['xray'].append({**project(r,XRAY_FIELDS+" alternative_evaluation observation_group_id"),**quantities(r,('at_adopted_',))})
-        compact['polarization'].extend(project(r,POL_FIELDS) for r in bundle['polarization'])
+            compact['xray'].append({**project(r,XRAY_FIELDS+" alternative_evaluation observation_group_id ledger_verification_status audit_access_status audit_date"),**quantities(r,('at_adopted_',))})
+        compact['polarization'].extend(project(r,POL_FIELDS + ' parameter') for r in bundle['polarization'])
     for key, rows in compact.items():
         save(key+'.json',rows)
     assert xr.FLUX_REVIEW.keys() <= {r['measurement_id'] for r in fluxes}
     write('xray_fluxes.csv',fluxes)
     write('xray_luminosities.csv',luminosities)
-    refs = reference_rows
-    for r in refs:
-        if r['key'] == 'McSweeney+26_GPMJ0715':
-            r['status'] = 'Version of record 2026-11-12. Full text, Table 1, Methods (including Einstein Probe FXT X-ray upper limit), figures, supplements and peer-review file checked.'
-            r['verification_status'] = 'original_full_text_checked_local_pdf'
-            r['research_date'] = '2026-12-23'
-    write('references.csv',refs)
-    write('measurements.csv',ledger)
+    write('references.csv', reference_rows)
+    write('measurements.csv', ledger)
     urls = read_json(ROOT / 'assets/reference_links.json')['references']
-    links = {k:v for k,v in urls.items() if not OLD_GAIA.search(k + json.dumps(v))}
-    links[xr.MO] = {'url':xr.MO_URL}
-    links.update({key:{'url':url} for key,url in xr.REFERENCE_URLS.items()})
-    links.update({key:{'url':url} for key,url in dr4_radio.REFERENCE_URLS.items()})
-    save('reference_links.json',dict(references=links))
+    links = {k: v for k, v in urls.items() if not OLD_GAIA.search(k)}
+    for key, url in REF_LINK_URLS.items():
+        links[key] = {'url': url, 'arxiv_id': links.get(key, {}).get('arxiv_id', '')}
+    links[xr.MO] = {'url': xr.MO_URL}
+    links.update({key: {'url': url} for key, url in xr.REFERENCE_URLS.items()})
+    links.update({key: {'url': url} for key, url in dr4_radio.REFERENCE_URLS.items()})
+    save('reference_links.json', dict(references=links))
     save('index.json',dict(systems=systems, references={k:v['url'] for k,v in links.items()}))
     save('coordinates.json',dict(systems=coords))

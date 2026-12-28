@@ -37,9 +37,9 @@ keys = dict(
         "Abada-Simon+93 Barrett+20 Coppejans+15 Coppejans+16 Hewitt+20 Marsh+16 Russell+16 Ridder+23".split(),
     )
 )
-assert len(products) == 383 and len(sample) == 147
+assert len(products) == 390 and len(sample) == 151
 assert sample == {i: r for i, r in products.items() if r["recommended_group_representative"] == "True"}
-assert len(ledger) == 5425
+assert len(ledger) == 5467
 assert {m["measurement_id"] for m in ledger.values() if m["ridder_radio_ref"]} == {
     c["measurement_id"] for c in cells
 }
@@ -145,6 +145,45 @@ assert "marsh16-first-1p4ghz" in sample and products["marsh16-first-1p4ghz"]["te
 number(products["marsh16-first-1p4ghz"]["flux_value_ujy"], "8000")
 number(products["marsh16-first-1p4ghz"]["flux_error_minus_ujy"], "300")
 number(products["marsh16-first-1p4ghz"]["frequency_ghz"], "1.4")
+# Mason & Gray (2007) Table 1 (LW Cam M00783) and Table 2 (AR UMa M01437 subset).
+m783 = products["M00783"]
+number(m783["flux_limit_ujy"], "140")
+assert m783["limit_sigma"] == "4" and m783["value_provenance"] == "original"
+assert m783["original_reference_key"] == "MasonGray+07" and not m783["compilation_reference_key"]
+assert m783["time_iso"] == "2003-10-16" and "M00783" in sample
+assert products["M01437"]["parent_record_id"] == "M01436"
+assert products["M01437"]["independence_status"] == "dependent_subset" and "M01437" not in sample
+assert products["M01438"]["independence_status"] == "dependent_summary" and "M01438" not in sample
+
+# Single-circular-polarization-channel Barrett+17 rows and V1323 Her Obs-ID grouping.
+for rid, ch in [
+    ("M00551", "LCP"), ("M02247", "RCP"), ("M07364", "RCP"), ("M02363", "RCP"), ("M02497", "LCP"), ("M02501", "RCP"),
+    ("M00552", "LCP"), ("M00553", "LCP"), ("M02365", "RCP"), ("M02510", "LCP"), ("M02511", "RCP"),
+]:
+    r = products[rid]
+    assert r["polarization_channel"] == ch, rid
+    assert r["total_intensity_status"] == "single_circular_polarization_channel_stokes_i_unconfirmed", rid
+    assert "single_polarization_channel_stokes_i_unconfirmed" in r["quality_flags"], rid
+    assert r["eligibility_status"] == "eligible" and rid not in sample, rid
+assert products["M07364"]["parent_record_id"] == "M02247" and products["M07364"]["related_radio_records"] == "M02247"
+number(products["M07364"]["flux_value_ujy"], "90")
+number(products["M07364"]["flux_error_minus_ujy"], "31")
+number(products["M07364"]["frequency_ghz"], "21.1")
+for rid in ("M02497", "M02505", "M02506", "M02510"):
+    assert products[rid]["observation_group_id"].endswith("/Barrett+17_V1323Her/2015-03-09"), rid
+for rid in ("M02501", "M02507", "M02508", "M02509", "M02511"):
+    assert products[rid]["observation_group_id"].endswith("/Barrett+17_V1323Her/2015-03-10"), rid
+assert "M02505" in sample and "M02508" in sample
+assert not {"M02506", "M02507", "M02509", "M02510", "M02511"} & sample.keys()
+for rid, sens in [("M02506", "63"), ("M02507", "33")]:
+    bg = products[rid]
+    assert bg["eligibility_status"] == "ineligible", rid
+    assert bg["eligibility_reason"] == "background_region_sensitivity_not_source_upper_limit", rid
+    assert bg["censoring"] == "none" and not bg["flux_limit_ujy"] and not bg["flux_value_ujy"], rid
+    assert not bg["lnu_limit_erg_s_hz"] and not bg["nu_lnu_limit_erg_s"], rid
+    number(bg["background_sensitivity_3sigma_ujy"], sens)
+    assert "background_region_sensitivity_not_source_non_detection" in bg["quality_flags"], rid
+
 for item in read(HERE / "radio_subsets.csv"):
     r = products[item["id"]]
     assert item["id"] not in sample and r["related_radio_records"] == item["parents"]

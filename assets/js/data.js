@@ -42,6 +42,15 @@ export function summarizeRadio(records, radioLabels = []) {
     if (fl !== null) freqs.push(fl);
     if (fh !== null) freqs.push(fh);
 
+    if (
+      r.observable === 'background_region_sensitivity' ||
+      r.publication_detection_status === 'background_sensitivity' ||
+      r.eligibility_reason === 'background_region_sensitivity_not_source_upper_limit' ||
+      r.eligibility_reason === 'image_noise_statistic_not_source_flux'
+    ) {
+      continue;
+    }
+
     const ev = (r.rawdog_evidence_class || '').toLowerCase();
     if (r.censoring === 'upper_limit' || ev.includes('upper limit')) {
       hasUpperLimit = true;
