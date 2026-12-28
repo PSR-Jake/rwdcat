@@ -97,7 +97,6 @@ assert.equal(/rawdog/i.test(visibleText), false, 'Found stray RAWDOG branding in
 const cff = fs.readFileSync(path.join(root, 'CITATION.cff'), 'utf8');
 assert.equal(/rawdog/i.test(cff), false, 'Found stray RAWDOG branding in CITATION.cff');
 
-console.log(`PASS: coords, cone search, formatting, 59 source bundles, CSV export, RWDCat branding, and ${refs.filter((r) => !/^https?:/.test(r)).length} local HTML asset links verified.`);
 
 // Exercise the same normalized records used by the source drawer.
 const {
@@ -241,6 +240,109 @@ try {
     return { ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(root, file))) };
   };
   const catalog = await loadCatalog();
+  const { parseBackground, backgroundMarkup, LAYERS } = await import('../assets/js/figure9.js');
+  const bg = parseBackground(fs.readFileSync(path.join(root, 'data/figure9_background.csv'), 'utf8'));
+  assert.throws(()=>parseBackground(''));
+  assert.equal(bg.length, 1704);
+  assert.deepEqual(['x','y','xy'].map(limit=>bg.filter(p=>p.limit===limit).length),[14,7,1]);
+  assert.deepEqual(Object.fromEntries(Object.keys(LAYERS).map(k => [k,bg.filter(p => p.group === k).length])),
+    {stars:1222, pulsars:51, bh:333, ns:40, amxp:38, magnetars:11, lpt:9});
+  const noLimits = bg.filter(p => !p.limit);
+  assert.equal(noLimits.length, 1682);
+  assert.equal(bg.filter(p => p.limit === 'xy').length, 1);
+  assert.equal(bg.find(p => p.name === 'ASKAP J1832-0911' && !p.limit).pseudo, 2246.76);
+  assert.ok(Math.abs(bg[0].pseudo - 0.22973255236488435 / (4*Math.PI)) < 1e-12);
+  assert.throws(() => parseBackground('header\nstars,invalid,0,1e30,'));
+  const bgMarkup = rows => backgroundMarkup(rows,Math.log10,Math.log10,false);
+  assert.equal(bgMarkup([]),'');
+  const full = bgMarkup(bg);
+  assert.equal((full.match(/data-bg-index=/g) || []).length, bg.length);
+  assert.match(full, /stroke-dasharray/);
+  assert.doesNotMatch(bgMarkup(noLimits), /stroke-dasharray/);
+
+  // Zoom about an off-center WD, pan in screen fractions, and bound the view.
+  const { ridderFluxes, luminosityPairs, projectPairs, pairsCSV, zoomView, panView, logTicks } = await import('../assets/js/luminosity.js');
+  const home = {k:1,x:0,y:0};
+  const zoom = zoomView(home,4,.25,.75);
+  assert.equal(zoom.x+.25/zoom.k,.25);
+  assert.equal(zoom.y+.75/zoom.k,.75);
+  assert.deepEqual(panView(zoom,.25,-.25),{k:4,x:.125,y:.625});
+  assert.deepEqual(panView(zoom,5,-5),{k:4,x:0,y:.75});
+  assert.deepEqual(zoomView(zoom,.1),home);
+  assert.equal(zoomView(zoom,100).k,64);
+  for (const width of [185,254,927]) {
+    for (const span of [10,2.4,1.1,.6,.45,.15625,.0375]) {
+      const ticks = logTicks(-3.15,-3.15+span,width);
+      assert.ok(ticks.length>=2 && ticks.every(({pos},i)=>pos>=-3.15 && pos<=-3.15+span && (!i || pos>ticks[i-1].pos)));
+    }
+  }
+  const cropped = backgroundMarkup(bg,Math.log10,Math.log10,false,{left:-1,right:1,top:31,bottom:33});
+  const visible = bg.flatMap(({pseudo,lx},i)=>pseudo>=.1 && pseudo<=10 && lx>=1e31 && lx<=1e33 ? [i] : []);
+  assert.deepEqual(Array.from(cropped.matchAll(/data-bg-index="(\d+)"/g),m=>Number(m[1])),visible);
+
+  // Paired comparison uses actual record IDs, with separate choices for reference distances and windows.
+  const fluxIndex = ridderFluxes(fs.readFileSync(path.join(root, 'data/gaia-dr4/xray_fluxes.csv'), 'utf8'));
+  assert.throws(()=>ridderFluxes(''));
+  assert.equal(fluxIndex.size,41);
+  const pairs = luminosityPairs(catalog.systems, fluxIndex);
+  const native = projectPairs(pairs).points;
+  assert.equal(native.length, 61);
+  assert.equal(new Set(native.map(p => p.sys.source_id)).size, 51);
+  assert.ok(native.every(p => !p.reference && !p.window && p.lnu === p.native && p.lx > 0));
+  const cv = projectPairs(pairs, {sample:'ridder'}).points;
+  assert.equal(cv.length, 50);
+  assert.equal(new Set(cv.map(p => p.sys.source_id)).size, 40);
+  assert.equal(new Set(cv.map(p => p.xray.measurement_id)).size, 41);
+  assert.equal(cv.filter(p => p.xUL).length, 7);
+  for (const p of cv) {
+    assert.equal(p.sys.source_id, p.xray.source_id);
+    assert.equal(p.xray.band, '0.1-10');
+    assert.equal(p.xray.ridder_table, p.radio.ridder_table);
+    assert.ok([0,1].includes(p.radio.ridder_row - p.xray.ridder_row));
+    assert.ok(Math.abs(p.lx / (4*Math.PI*(p.distance*3.085677581491367e18)**2*p.xray.value) - 1) < 1e-12);
+    assert.ok(Math.abs(p.pseudo / ((p.radio.flux_value_ujy || p.radio.flux_limit_ujy)*p.distance**2*1e-9) - 1) < 1e-8);
+  }
+  assert.deepEqual(cv.filter(p => p.sys.source_name === 'AR UMa').map(p => p.xray.measurement_id), ['M01462','M01464']);
+  assert.equal(Number(cv.find(p => p.radio.radio_record_id === 'R0061').radio.flux_value_ujy), 82);
+  const scaled = projectPairs(pairs, {sample:'ridder',alpha:-1});
+  assert.equal(scaled.skipped, 13);
+  assert.equal(scaled.points.length, 37);
+  assert.ok(scaled.points.every(p => Math.abs(p.lnu/p.native - p.freq/1.4) < 1e-12));
+  const extended = projectPairs(pairs, {ref:true,burst:true}).points;
+  assert.equal(extended.length, 65);
+  assert.equal(new Set(extended.map(p=>p.key)).size,65);
+  assert.equal(projectPairs(pairs,{limits:false}).points.length,52);
+  // Recompute from the original flux or distance normalization in the full CSV.
+  const [xNames,...xRows] = csvRows(fs.readFileSync(path.join(root,'data/gaia-dr4/xray_luminosities.csv'),'utf8'));
+  const originalXray = new Map(xRows.map(row=>[row[xNames.indexOf('measurement_id')],
+    Object.fromEntries(xNames.map((name,i)=>[name,row[i]]))]));
+  for (const p of extended) {
+    const r = p.radio, x = p.ridder ? p.xray : originalXray.get(p.xray.measurement_id);
+    assert.equal(p.sys.source_id,r.source_id);
+    assert.equal(p.sys.source_id,x.source_id);
+    const ujy = p.range ? Math.sqrt(r.flux_range_low_ujy*r.flux_range_high_ujy)
+      : Number(p.xUL ? r.flux_limit_ujy : r.flux_value_ujy);
+    assert.ok(Math.abs(p.pseudo/(ujy*p.distance**2*1e-9)-1)<1e-8,p.key);
+    if (p.ridder) continue;
+    const original = Number(x.value || x.limit_value || x.normalization_limit_low);
+    const d0 = Number(x.original_evaluation_distance_pc || x.published_distance_pc);
+    const expected = x.rescaling_method==='direct_4pi_d_squared_flux'
+      ? 4*Math.PI*(p.distance*3.085677581491367e18)**2*x.flux_value_erg_cm2_s
+      : original*(p.distance/d0)**2;
+    assert.ok(Math.abs(p.lx/expected-1)<1e-8,p.key);
+  }
+  assert.deepEqual(extended.filter(p => p.reference).map(p => p.distance), [1000,3600]);
+  assert.deepEqual(extended.filter(p => p.window).map(p => p.xray.measurement_id), ['M04495','M04498']);
+  assert.ok(extended.filter(p => p.window).every(p => p.xUL && p.yUL && p.radio.radio_record_id === 'M04481'));
+  assert.ok(projectPairs(pairs,{limits:false,ref:true,burst:true}).points.every(p => !p.xUL && !p.yUL));
+  const model = projectPairs(pairs, {regime:'mean'}).points;
+  assert.equal(model.length, 1);
+  assert.ok(model[0].model && Math.abs(model[0].pseudo - 0.2*(model[0].distance/1000)**2) < 1e-14);
+  assert.ok(native.every(p => !p.model));
+  const exported = csvRows(pairsCSV(extended));
+  assert.equal(exported.length, extended.length + 1);
+  assert.ok(exported.every(r => r.length === exported[0].length));
+
   const dr4Csv = fs.readFileSync(path.join(root, 'data/gaia-dr4/systems.csv'), 'utf8');
   const [header, ...rows] = csvRows(dr4Csv);
   assert.doesNotMatch(dr4Csv, /dr3/i);
@@ -404,3 +506,5 @@ try {
 } finally {
   globalThis.fetch = nativeFetch;
 }
+
+console.log(`PASS: coords, cone search, formatting, 59 source bundles, luminosity plot, CSV export, RWDCat branding, and ${refs.filter((r) => !/^https?:/.test(r)).length} local HTML asset links verified.`);

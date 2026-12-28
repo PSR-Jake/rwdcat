@@ -204,13 +204,90 @@
       <div class="view-header">
         <div>
           <h1 id="figures-heading">Figures &amp; Visual Exploration</h1>
-          <p class="subtitle">Click any point to open its Source Sheet. Download publication-ready PDF, SVG, PNG, or input CSV files.</p>
+          <p class="subtitle">Select a point to inspect its measurements or open the Source Sheet.</p>
         </div>
         <label class="sync-toggle">
           <input type="checkbox" id="figure-sync-filter">
           <span>Sync with catalog filters (<span id="figure-sync-count">59/59</span>)</span>
         </label>
       </div>
+
+      <article id="luminosity" class="card" aria-labelledby="lum-title">
+        <div class="card-header">
+          <div>
+            <h2 id="lum-title">X-ray vs radio luminosity</h2>
+            <p class="muted-sm" id="lum-count" aria-live="polite">Loading measurements…</p>
+          </div>
+          <div class="lum-actions">
+            <button type="button" class="btn btn-sm" id="lum-reset">Reset all</button>
+            <button type="button" class="btn btn-sm" id="lum-csv" disabled>↓ RWDCat CSV</button>
+          </div>
+        </div>
+        <form id="lum-controls" autocomplete="off">
+          <label class="inline-select">Sample
+            <select id="lum-sample">
+              <option value="all">Combined sample</option>
+              <option value="ridder">Ridder · 0.1–10 keV</option>
+              <option value="other">Additional systems</option>
+            </select>
+          </label>
+          <label class="inline-select">Radio
+            <select id="lum-regime">
+              <option value="all">All regimes</option>
+              <option value="continuum">Continuum / imaging</option>
+              <option value="pulse">Pulse / burst peaks</option>
+              <option value="mean">J1912 mean (model)</option>
+              <option value="unspecified">Unspecified</option>
+            </select>
+          </label>
+          <label class="inline-select">Frequency
+            <select id="lum-frequency">
+              <option value="native">Observed bands</option>
+              <option value="scaled">Scale to 1.4 GHz</option>
+            </select>
+          </label>
+          <label class="inline-select" id="lum-alpha-wrap" hidden>α
+            <input type="number" id="lum-alpha" min="-5" max="5" step="any" value="-1" required>
+          </label>
+          <label class="inline-check"><input type="checkbox" id="lum-ref">Reference distances</label>
+          <label class="inline-check"><input type="checkbox" id="lum-burst">J0704 burst windows</label>
+          <label class="inline-check"><input type="checkbox" id="lum-limits" checked>Upper limits</label>
+        </form>
+        <div id="lum-background" role="group" aria-label="Figure 9 background layers">
+          <strong>Fig. 9 background</strong>
+          <button type="button" class="lum-master">Hide all</button>
+          <output aria-live="polite">Loading background…</output>
+        </div>
+        <div class="lum-layout">
+          <div class="lum-left">
+            <div class="lum-view" role="group" aria-label="Luminosity plot view">
+              <span id="lum-hint">Scroll to zoom · Drag to pan</span>
+              <button type="button" class="btn btn-sm" id="lum-out" aria-label="Zoom out" disabled>−</button>
+              <span id="lum-scale">1×</span>
+              <button type="button" class="btn btn-sm" id="lum-in" aria-label="Zoom in">+</button>
+              <button type="button" class="btn btn-sm" id="lum-home" disabled>Reset view</button>
+            </div>
+            <div class="scatter-stage">
+              <svg id="lum-svg" role="group" aria-describedby="lum-hint" aria-label="Radio spectral and pseudo luminosity against X-ray luminosity, logarithmic axes"></svg>
+              <div class="scatter-tooltip" id="lum-tip" hidden></div>
+            </div>
+            <div class="scatter-legend" id="lum-legend"></div>
+          </div>
+          <aside id="lum-inspector" aria-label="Selected measurements">
+            <label for="lum-pick">Inspect a point</label>
+            <select id="lum-pick"></select>
+            <div id="lum-info" aria-live="polite"></div>
+          </aside>
+        </div>
+        <details id="lum-method">
+          <summary>How the measurements are paired and scaled</summary>
+          <p>Adapted from <a href="https://arxiv.org/pdf/2601.10393#page=12" target="_blank" rel="noopener">Rea et al. (2026), Fig. 9</a>. The foreground contains RWDCat systems. Observations may differ in epoch, state, energy band and absorption correction. Repeated points can share a measurement.</p>
+          <p>The seven background layers use the <a href="https://github.com/nandarea/LPT_Review_2026/tree/06351511c146739fb006b37a193d25038d14aa87/Figure9_Xray_Radio_phasespace" target="_blank" rel="noopener">authors’ data and code</a>, adapted from Anumarlapudi et al. (2025) and Wang et al. (2025). Their frequencies and distances stay fixed. The dashed line between two LPT markers connects the two states of ASKAP J1832−0911. The upper-limit switch applies to both samples. Catalog filters, frequency scaling, the inspector and the RWDCat CSV apply to the foreground only. <a download href="data/figure9_background.csv">Download all background points</a>.</p>
+          <p>For <a href="https://arxiv.org/pdf/2303.01438#page=8" target="_blank" rel="noopener">Ridder et al. (2023), Tables 3–4</a>, each radio record uses its corresponding 0.1–10 keV flux and L<sub>X</sub> = 4πd²F<sub>X</sub>. Other systems use the Quick Scatter representatives, with FIRST for AR Sco, the ASKAP image average for J1448 and the full-exposure power-law limit for J0704. Burst windows add the two J0704 power-law limits against the same off-pulse radio bound. These are separate time windows.</p>
+          <p>Both horizontal axes use the same radio data. Lν = 4πd²Sν. The dashed guides give (1.4 GHz) Lν / L<sub>X</sub> as a common scale, even for native bands. Optional scaling assumes Sν ∝ ν<sup>α</sup> and requires a catalogued frequency. No band midpoint is inferred. Reference distances apply to both axes and carry a dashed ring.</p>
+          <p>J1912 normally shows its peak range at the geometric midpoint. The period-mean view shows only the <a href="https://github.com/nandarea/LPT_Review_2026/blob/06351511c146739fb006b37a193d25038d14aa87/Figure9_Xray_Radio_phasespace/data/J1912.txt" target="_blank" rel="noopener">review estimate</a> of 4 mJy × 5% duty cycle, at the RWDCat distance. This model uses 1.5 GHz as the assumed reference frequency for optional scaling.</p>
+        </details>
+      </article>
 
       <article class="card scatter-card">
         <div class="card-header">

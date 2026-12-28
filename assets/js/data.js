@@ -392,6 +392,8 @@ export function loadCatalog() {
           hasPol: polCount > 0,
           polCount,
           hasBField,
+          radioRows: rRows,
+          xrayRows: xRows,
           radioSummary,
           radioSummaries,
           xraySummary,

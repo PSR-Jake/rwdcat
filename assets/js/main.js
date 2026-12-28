@@ -10,6 +10,7 @@ import {
   matchesClassFilter, formatCompactNumber, formatNumber, formatSci, formatMagneticField, selectedCSV,
 } from './format.js';
 import { createDrawer } from './drawer.js';
+import { createLuminosityPlot } from './luminosity.js';
 import { createFiguresController } from './figures.js';
 
 const COPY_SVG = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6 3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1v-1.5H6a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v1H13V5a2 2 0 0 0-2-2H6Zm3 4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H9Zm-.5 2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-.5.5H9a.5.5 0 0 1-.5-.5V9Z"/></svg>`;
@@ -656,6 +657,7 @@ async function init() {
     });
 
     figures = createFiguresController({
+      luminosity: createLuminosityPlot(),
       systems: catalog.systems,
       mukaiIps: catalog.mukaiIps,
       onCopy: copyText,

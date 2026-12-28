@@ -190,7 +190,7 @@ function formatTickLabel(tick) {
   return `${mult}×10${toSup(exp)}`;
 }
 
-function clipLogLine(slope, intercept, xMin, xMax, yMin, yMax) {
+export function clipLogLine(slope, intercept, xMin, xMax, yMin, yMax) {
   const pts = [];
   const push = (lx, ly) => {
     if (lx >= xMin - 1e-9 && lx <= xMax + 1e-9 && ly >= yMin - 1e-9 && ly <= yMax + 1e-9) {
@@ -355,7 +355,7 @@ export function limitMarker(xUL, yUL) {
   return { axes: '', path: '' };
 }
 
-function referenceBasis(sys, pc) {
+export function referenceBasis(sys, pc) {
   if (sys.source_name === 'ASKAP J144834-685644' && pc === 1000) return 'assumed 1 kpc';
   if (sys.source_name === 'GPM J071507-114153' && pc === 3600) return 'YMW16 3.6 kpc';
   return '';
@@ -392,7 +392,7 @@ function measurementNote(sys, kind, science, value, refLinks, regime = 'all', re
     ${metaParts.map((m) => esc(m)).join(' · ')} · References: ${refs.join(', ') || 'Not reported'}</p>`;
 }
 
-export function createFiguresController({ systems, mukaiIps = [], onSelectSource, onCopy }) {
+export function createFiguresController({ systems, luminosity, mukaiIps = [], onSelectSource, onCopy }) {
   const svg = document.getElementById('quick-scatter-svg');
   const tooltip = document.getElementById('scatter-tooltip');
   const summaryEl = document.getElementById('scatter-summary');
@@ -442,6 +442,7 @@ export function createFiguresController({ systems, mukaiIps = [], onSelectSource
     const presetArg = presetKey === 'spin-orb' ? includeSyncPolars : regime;
     const preset = PRESETS[presetKey] || PRESETS['spin-orb'];
     const pool = activeSystems();
+    if (!document.getElementById('view-figures').hidden) luminosity.update(pool);
     const pts = [];
     for (const s of pool) {
       const p = preset.getPoint(s, presetArg, canUseReference && refCheckbox.checked);
