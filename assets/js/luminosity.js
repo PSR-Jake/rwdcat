@@ -7,7 +7,6 @@ const AREA_PC = 4 * Math.PI * (3.085677581491367e18 ** 2);
 const LNU_PER_MJY_KPC2 = AREA_PC * 1e-20;
 const sup = n => String(n).replace('-', '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
 const log = Math.log10;
-const GB_LOG_HZ = 15.5;
 
 export function ridderFluxes(csv) {
   const [header, ...rows] = csvRows(csv);
@@ -283,25 +282,9 @@ function axes(points,background,width,height,limits,view) {
   }
   const scaled = points[0]?.alpha != null;
   const label = scaled ? 'RWDCat scaled to 1.4 GHz' : 'Radio spectral luminosity';
-  let gb = '';
-  const segment = clipLogLine(1,GB_LOG_HZ,xmin,xmax,ymin,ymax);
-  if (segment) {
-    const [[a,b],[c,d]] = segment;
-    const x = X(c), y = Y(d), dx = x-X(a), dy = y-Y(b);
-    const angle = Math.atan2(dy,dx)*180/Math.PI;
-    const offset = small || y<top+14 ? 14 : -6;
-    gb = `<line x1="${X(a)}" y1="${Y(b)}" x2="${x}" y2="${y}" stroke="var(--gb)" stroke-width="1.6" stroke-dasharray="8 5" pointer-events="none"/>`;
-    if (Math.hypot(dx,dy)>130) {
-      gb += `<g class="lum-gb-label" transform="translate(${x} ${y}) rotate(${angle}) translate(-16 ${offset})"
-                role="button" tabindex="0" aria-label="Güdel–Benz relation" aria-describedby="lum-tip">
-        <rect x="-72" y="-16" width="78" height="24" fill="transparent"/>
-        <text class="lum-guide" text-anchor="end">Güdel–Benz</text>
-      </g>`;
-    }
-  }
   const backdrop = backgroundMarkup(background, x=>X(log(x*LNU_PER_MJY_KPC2)), y=>Y(log(y)), small, rect);
   const frame = `<defs><clipPath id="lum-viewport"><rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"/></clipPath></defs>
-    ${grid}<g clip-path="url(#lum-viewport)">${guides}${gb}${backdrop}</g>
+    ${grid}<g clip-path="url(#lum-viewport)">${guides}${backdrop}</g>
     <rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="none" stroke="var(--line-strong)"/>
     <g text-anchor="middle">
       <text class="lum-axis" x="${midX}" y="20">${small ? (scaled ? 'RWDCat at 1.4 GHz' : 'Radio') : label} Lν (erg s⁻¹ Hz⁻¹)</text>
@@ -563,18 +546,6 @@ export function createLuminosityPlot() {
   pick.addEventListener('change',()=>select(bySource.get(pick.value)[0],'reveal'));
   function pointEvent(ev) {
     if ((drag && suppressClick) || (ev.type==='click' && ev.detail && suppressClick)) return;
-    const gb = ev.target.closest('.lum-gb-label');
-    if (gb) {
-      if (ev.type==='keydown') {
-        if (ev.key==='Escape') { tip.hidden = true; return; }
-        if (!['Enter',' '].includes(ev.key)) return;
-        ev.preventDefault();
-      }
-      const label = gb.getBoundingClientRect(), box = svg.getBoundingClientRect();
-      tip.innerHTML = `<strong>Lₓ / Lν ≈ 10<sup>${GB_LOG_HZ}</sup> Hz</strong><br>Stellar coronae · 5 GHz &amp; soft X-rays`;
-      positionTip(label.left-box.left,label.top-box.top, label.height);
-      return;
-    }
     const dot = ev.target.closest('[data-bg-index]');
     if (dot && (ev.type === 'pointerover' || ev.type === 'click')) {
       const p = background[Number(dot.dataset.bgIndex)];
@@ -605,10 +576,10 @@ export function createLuminosityPlot() {
     const {e:x,f:y} = node.transform.baseVal[0].matrix;
     positionTip(x,y);
   }
-  function positionTip(x,y,height=0) {
+  function positionTip(x,y) {
     tip.hidden = false;
     tip.style.left = Math.max(0,Math.min(svg.clientWidth-tip.offsetWidth,x+15))+'px';
-    tip.style.top = (y>tip.offsetHeight+18 ? y-tip.offsetHeight-12 : y+height+12)+'px';
+    tip.style.top = (y>tip.offsetHeight+18 ? y-tip.offsetHeight-12 : y+12)+'px';
   }
   for (const type of ['click','keydown','focusin','pointerover']) svg.addEventListener(type,pointEvent);
   for (const type of ['focusout','pointerout']) svg.addEventListener(type,()=>{ tip.hidden = true; });

@@ -1677,11 +1677,7 @@ tr:hover .copy-mini, .copy-mini:focus-visible { opacity: 1; }
 }
 
 /* Radio/X-ray comparison */
-#luminosity { margin-bottom: 1.25rem; --gb: #b42860; }
-html[data-theme="dark"] #luminosity { --gb: #ff90b7; }
-#lum-svg .lum-gb-label { cursor: help; outline: none; }
-#lum-svg .lum-gb-label text { fill: var(--gb); font-weight: 600; }
-#lum-svg .lum-gb-label:is(:hover,:focus-visible) text { text-decoration: underline; }
+#luminosity { margin-bottom: 1.25rem; }
 .lum-actions, #lum-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
 #lum-controls { gap: .35rem 1rem; margin: .5rem 0 .9rem; }
 #lum-alpha, #lum-pick {
